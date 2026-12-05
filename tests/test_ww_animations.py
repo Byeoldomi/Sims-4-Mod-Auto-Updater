@@ -1971,30 +1971,6 @@ class WickedWhimsAnimationSupportTest(unittest.TestCase):
         self.assertEqual(res["download_url"], dl_confirm_url)
         self.assertEqual(res["version"], "1.7")
 
-    def test_artistadebastardo_catalog_metadata(self) -> None:
-        from src.finder import label_for_url
-
-        cat_hit = check_known_catalog("WW_ArtistadeBastardo_Animations.package")
-        self.assertIsNotNone(cat_hit)
-        self.assertEqual(cat_hit["matched_catalog"], "WW Animation - ArtistadeBastardo")
-        self.assertEqual(cat_hit["creator"], "ArtistadeBastardo")
-        self.assertEqual(cat_hit["mod_title"], "WW Animation - ArtistadeBastardo")
-        self.assertEqual(cat_hit["version"], "1.2.0")
-        self.assertTrue(cat_hit["is_ww_animation"])
-        page_url = "https://modsfire.com/S4eaS0B7TRa37dP"
-        self.assertEqual(cat_hit["primary_url"], page_url)
-        self.assertEqual(label_for_url(page_url), "ModsFire")
-
-    def test_artmiel_catalog_metadata(self) -> None:
-        cat_hit = check_known_catalog("WW_Artmiel_Animations.package")
-        self.assertIsNotNone(cat_hit)
-        self.assertEqual(cat_hit["matched_catalog"], "WW Animation - Artmiel")
-        self.assertEqual(cat_hit["creator"], "Artmiel")
-        self.assertEqual(cat_hit["mod_title"], "WW Animation - Artmiel")
-        self.assertEqual(cat_hit["version"], "5.5")
-        self.assertTrue(cat_hit["is_ww_animation"])
-        self.assertEqual(cat_hit["primary_url"], "https://modsfire.com/vui05Fs8Cf6jE5J")
-
     def test_aske_catalog_metadata_and_no_substring_false_positive(self) -> None:
         cat_hit = check_known_catalog("WW_ASKE_Animations.package")
         self.assertIsNotNone(cat_hit)
@@ -2215,251 +2191,40 @@ class WickedWhimsAnimationSupportTest(unittest.TestCase):
         self.assertEqual(res_api["file_name"], "WW_AYONE_Animations.package")
         self.assertEqual(res_api["download_url"], expected_dl)
 
-    def test_azmodan22_catalog_modsfire_inspector_and_two_stage_overlay_update(self) -> None:
-        import json
-        import shutil
-        import zipfile
-        from src.backup import BackupManager
-        from src.finder import inspect_remote_mod_page, label_for_url
-
-        # 1) 카탈로그 메타데이터 검증
+    def test_azmodan22_catalog_metadata(self) -> None:
         cat_hit = check_known_catalog("WW_Azmodan22_Animations.package")
         self.assertIsNotNone(cat_hit)
         self.assertEqual(cat_hit["matched_catalog"], "WW Animation - Azmodan22")
         self.assertEqual(cat_hit["creator"], "Azmodan22")
         self.assertEqual(cat_hit["mod_title"], "WW Animation - Azmodan22")
-        self.assertEqual(cat_hit["version"], "2025.02.05")
+        self.assertEqual(cat_hit["version"], "2024.12.20")
         self.assertTrue(cat_hit["is_ww_animation"])
         wicked_url = "https://wicked.cc/animations/azmodan22/azmodan22-wickedwhims-sex-animations"
-        modsfire_url = "https://modsfire.com/dy5R4F25s834UeD"
         self.assertEqual(cat_hit["primary_url"], wicked_url)
-        self.assertEqual([lk[2] for lk in cat_hit["candidate_links"]], [wicked_url, modsfire_url])
-        self.assertEqual(len(cat_hit["post_install_overlays"]), 1)
-        self.assertEqual(cat_hit["post_install_overlays"][0]["url"], modsfire_url)
-        self.assertEqual(cat_hit["post_install_overlays"][0]["version"], "2025.02.05")
-        self.assertEqual(label_for_url(modsfire_url), "ModsFire")
+        self.assertEqual([lk[2] for lk in cat_hit["candidate_links"]], [wicked_url])
+        self.assertFalse(cat_hit.get("post_install_overlays"))
 
-        # 2) _inspect_modsfire_page mock 테스트
-        mf_dl_trigger = "https://modsfire.com/d/dy5R4F25s834UeD"
-        mf_final_dl = "https://cdn.modsfire.com/files/WW_Azmodan22_Gold_Normal.package"
+    def test_no_modsfire_in_catalog_or_reliable_domains(self) -> None:
+        from src.finder import KNOWN_CATALOG, RELIABLE_DOMAINS
 
-        class _MockResp:
-            def __init__(self, status_code: int, text: str, url: str, headers: dict[str, str] | None = None) -> None:
-                self.status_code = status_code
-                self.text = text
-                self.url = url
-                self.encoding = "utf-8"
-                self.headers = headers or {"Content-Type": "text/html; charset=utf-8"}
+        for entry in KNOWN_CATALOG:
+            for link in entry.get("links") or []:
+                for part in link:
+                    self.assertNotIn("modsfire", str(part).lower())
+            for overlay in entry.get("post_install_overlays") or []:
+                self.assertNotIn("modsfire", str(overlay.get("url", "")).lower())
 
-            def close(self) -> None:
-                pass
+        for domain, label in RELIABLE_DOMAINS:
+            self.assertNotIn("modsfire", domain.lower())
+            self.assertNotIn("modsfire", label.lower())
 
-        mf_html = f"""
-        <html>
-          <head><title>WW_Azmodan22_Gold_Normal.package | ModsFire</title></head>
-          <body><a class="btn" href="{mf_dl_trigger}">Download File</a></body>
-        </html>
-        """
-
-        class _MockMfSess:
-            def __init__(self) -> None:
-                self.headers = {}
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, exc_type, exc, tb):
-                return False
-
-            def get(self, target_url: str, **kwargs):
-                if "/d/" in target_url:
-                    return _MockResp(
-                        200,
-                        "",
-                        mf_final_dl,
-                        headers={
-                            "Content-Type": "application/octet-stream",
-                            "Content-Disposition": 'attachment; filename="WW_Azmodan22_Gold_Normal.package"',
-                        },
-                    )
-                return _MockResp(200, mf_html, modsfire_url)
-
-        with patch("src.finder.SafeHttpsSession", return_value=_MockMfSess()):
-            mf_res = inspect_remote_mod_page(modsfire_url, target_mod_name="Gold_Normal")
-
-        self.assertEqual(mf_res["status"], "free_direct")
-        self.assertEqual(mf_res["file_name"], "WW_Azmodan22_Gold_Normal.package")
-        self.assertEqual(mf_res["download_url"], mf_final_dl)
-
-        # 3) 2단계 덮어쓰기 통합 테스트:
-        #    Step A: Wicked.cc 2024.12.20 기본팩 ZIP 먼저 다운로드·설치
-        #    Step B: Gold_Normal만 ModsFire 2025.02.05 버전으로 한 번 더 덮어쓰고 매니페스트 2025.02.05 기록
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            mods_dir = root / "Mods"
-            anim_dir = mods_dir / "WickedWhims" / "Animations" / "Azmodan22"
-            anim_dir.mkdir(parents=True)
-
-            local_base = _build_minimal_dbpf_package(
-                anim_dir / "WW_Azmodan22_Base.package",
-                [_ww_anim_xml("Azmodan22", "Local Old Base")],
-            )
-            _build_minimal_dbpf_package(
-                anim_dir / "WW_Azmodan22_Gold_Normal.package",
-                [_ww_anim_xml("Azmodan22", "Local Old Gold Normal")],
-            )
-
-            # 2024.12.20 기본팩 ZIP (Base + 구버전 Gold_Normal 포함)
-            base_zip_src = root / "Azmodan22_WickedWhims_2024.12.20.zip"
-            with zipfile.ZipFile(base_zip_src, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-                p_b = _build_minimal_dbpf_package(
-                    root / "stage_base.package",
-                    [_ww_anim_xml("Azmodan22", "Base 2024.12.20 Marker")],
-                )
-                p_g_old = _build_minimal_dbpf_package(
-                    root / "stage_gold_old.package",
-                    [_ww_anim_xml("Azmodan22", "Gold_Normal 2024.12.20 Marker")],
-                )
-                zf.write(p_b, arcname="WW_Azmodan22_Base.package")
-                zf.write(p_g_old, arcname="WW_Azmodan22_Gold_Normal.package")
-
-            # 2025.02.05 Gold_Normal 패치 파일
-            gold_new_src = _build_minimal_dbpf_package(
-                root / "WW_Azmodan22_Gold_Normal_20250205.package",
-                [_ww_anim_xml("Azmodan22", "Gold_Normal 2025.02.05 Updated Marker")],
-            )
-
-            base_dl_url = "https://files.wicked.cc/file/wickedcc/Azmodan22_WickedWhims_2024.12.20.zip"
-            dl_history: list[str] = []
-
-            def _two_stage_download(url, dest_path, **kwargs):
-                dl_history.append(url)
-                if url == base_dl_url:
-                    shutil.copy2(base_zip_src, dest_path)
-                    return dest_path
-                if url == mf_final_dl:
-                    shutil.copy2(gold_new_src, dest_path)
-                    return dest_path
-                raise AssertionError(f"Unexpected download URL: {url}")
-
-            manifest_path = root / "mods_manifest.json"
-            updater = ModUpdater(
-                mods_folder=mods_dir,
-                manifest_path=manifest_path,
-                backup_manager=BackupManager(root / "backups"),
-            )
-            mod_cfg = {
-                "name": "WW Animation - Azmodan22",
-                "file_path": str(local_base),
-                "install_folder": str(Path("WickedWhims") / "Animations" / "Azmodan22"),
-                "unit_files": [
-                    str(anim_dir / "WW_Azmodan22_Base.package"),
-                    str(anim_dir / "WW_Azmodan22_Gold_Normal.package"),
-                ],
-                "source_type": "generic_web",
-            }
-            update_info = {
-                "latest_version": "Wicked.cc (2024.12.20)",
-                "download_url": base_dl_url,
-                "asset_name": "Azmodan22_WickedWhims_2024.12.20.zip",
-                "page_url": wicked_url,
-                "post_install_overlays": cat_hit["post_install_overlays"],
-            }
-
-            with patch("src.finder.SafeHttpsSession", return_value=_MockMfSess()), patch(
-                "src.updater.download_file", side_effect=_two_stage_download
-            ):
-                installed = updater.update_mod(mod_cfg, update_info, overwrite_mode="all")
-
-            # 다운로드 순서: Wicked.cc 2024.12.20 먼저 -> ModsFire 2025.02.05 Gold_Normal 두 번째
-            self.assertEqual(dl_history, [base_dl_url, mf_final_dl])
-            self.assertIn("WW_Azmodan22_Base.package", installed)
-            self.assertIn("WW_Azmodan22_Gold_Normal.package", installed)
-
-            # Base는 2024.12.20 내용 유지, Gold_Normal만 2025.02.05 내용으로 덮어써졌는지 바이너리 확인
-            base_bytes = (anim_dir / "WW_Azmodan22_Base.package").read_bytes()
-            gold_bytes = (anim_dir / "WW_Azmodan22_Gold_Normal.package").read_bytes()
-            self.assertIn(b"Base 2024.12.20 Marker", base_bytes)
-            self.assertNotIn(b"Gold_Normal 2024.12.20 Marker", gold_bytes)
-            self.assertIn(b"Gold_Normal 2025.02.05 Updated Marker", gold_bytes)
-
-            # 매니페스트 최신 버전이 2025.02.05로 갱신되었는지 검증
-            self.assertEqual(mod_cfg["current_version"], "2025.02.05")
-            manifest_data = json.loads(manifest_path.read_text(encoding="utf-8"))
-            recorded_vers = [
-                v.get("current_version")
-                for v in (manifest_data.get("mods") or [])
-                if isinstance(v, dict)
-            ]
-            self.assertTrue(any(rv == "2025.02.05" for rv in recorded_vers), recorded_vers)
-
-    def test_404dyma_catalog_and_modsfire_inspector(self) -> None:
-        from src.finder import inspect_remote_mod_page, label_for_url
-
-        # 1) 카탈로그 메타데이터 검증
-        cat_hit = check_known_catalog("WW_404Dyma_Animations.package")
-        self.assertIsNotNone(cat_hit)
-        self.assertEqual(cat_hit["matched_catalog"], "WW Animation - 404Dyma")
-        self.assertEqual(cat_hit["creator"], "404Dyma")
-        self.assertEqual(cat_hit["mod_title"], "WW Animation - 404Dyma")
-        self.assertEqual(cat_hit["version"], "1.0.0")
-        self.assertTrue(cat_hit["is_ww_animation"])
-        page_url = "https://modsfire.com/Bky46TOd7C9vc8L"
-        self.assertEqual(cat_hit["primary_url"], page_url)
-        self.assertEqual(label_for_url(page_url), "ModsFire")
-
-        # 2) _inspect_modsfire_page 자동 추출 검증
-        dl_trigger = "https://modsfire.com/d/Bky46TOd7C9vc8L"
-        final_dl = "https://cdn.modsfire.com/files/WW_404Dyma_Animations_v1.0.0.package"
-
-        class _MockResp:
-            def __init__(self, status_code: int, text: str, url: str, headers: dict[str, str] | None = None) -> None:
-                self.status_code = status_code
-                self.text = text
-                self.url = url
-                self.encoding = "utf-8"
-                self.headers = headers or {"Content-Type": "text/html; charset=utf-8"}
-
-            def close(self) -> None:
-                pass
-
-        mf_html = f"""
-        <html>
-          <head><title>WW_404Dyma_Animations_v1.0.0.package | ModsFire</title></head>
-          <body><a class="btn" href="{dl_trigger}">Download</a></body>
-        </html>
-        """
-
-        class _MockMfSess:
-            def __init__(self) -> None:
-                self.headers = {}
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, exc_type, exc, tb):
-                return False
-
-            def get(self, target_url: str, **kwargs):
-                if "/d/" in target_url:
-                    return _MockResp(
-                        200,
-                        "",
-                        final_dl,
-                        headers={
-                            "Content-Type": "application/octet-stream",
-                            "Content-Disposition": 'attachment; filename="WW_404Dyma_Animations_v1.0.0.package"',
-                        },
-                    )
-                return _MockResp(200, mf_html, page_url)
-
-        with patch("src.finder.SafeHttpsSession", return_value=_MockMfSess()):
-            res = inspect_remote_mod_page(page_url, target_mod_name="WW_404Dyma_Animations.package")
-
-        self.assertEqual(res["status"], "free_direct")
-        self.assertEqual(res["file_name"], "WW_404Dyma_Animations_v1.0.0.package")
-        self.assertEqual(res["download_url"], final_dl)
-        self.assertEqual(res["version"], "1.0.0")
+        for removed_file in (
+            "WW_ArtistadeBastardo_Animations.package",
+            "WW_Artmiel_Animations.package",
+            "WW_404Dyma_Animations.package",
+            "WW_Bungholio_Animations.package",
+        ):
+            self.assertIsNone(check_known_catalog(removed_file))
 
     def test_loverslab_folder_date_version_suffixes_and_manual_option_ui_state(self) -> None:
         from src.backup import BackupManager

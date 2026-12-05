@@ -21,6 +21,7 @@ from src.utils import (
     find_superseded_mod_files,
     get_cached_file_sha256,
     inspect_dangerous_extension,
+    is_allowed_download_url,
     is_auxiliary_non_mod_archive,
     is_safe_subpath,
     is_valid_https_url,
@@ -61,9 +62,29 @@ class ModUpdater:
 
             with open(self.manifest_path, "r", encoding="utf-8-sig") as f:
                 data = json.load(f)
-                mods_data = data.get("mods", [])
-                if not isinstance(mods_data, list):
-                    mods_data = []
+                raw_mods_data = data.get("mods", [])
+                if not isinstance(raw_mods_data, list):
+                    raw_mods_data = []
+
+            mods_data: List[Dict[str, Any]] = []
+            for entry in raw_mods_data:
+                if not isinstance(entry, dict):
+                    continue
+                blocked_url = ""
+                for url_key in ("page_url", "download_url", "url", "source_url"):
+                    cand_u = entry.get(url_key)
+                    if cand_u is not None and str(cand_u).strip():
+                        if not is_allowed_download_url(str(cand_u)):
+                            blocked_url = str(cand_u)
+                            break
+                if blocked_url:
+                    entry_name = entry.get("name") or entry.get("local_file") or ""
+                    log_security_warning(
+                        f"[매니페스트 로딩 차단] 허용되지 않는 도메인 링크가 포함된 모드 항목을 목록에서 제외합니다: "
+                        f"name={entry_name!r} | url={blocked_url!r}"
+                    )
+                    continue
+                mods_data.append(entry)
 
             with self._MANIFEST_CACHE_LOCK:
                 self._MANIFEST_CACHE[cache_key] = (sig, copy.deepcopy(mods_data))
@@ -1055,10 +1076,6 @@ class ModUpdater:
                     return rem_ver or "2026.11.27"
                 if "anonny" in t_name_low or "anonny" in folder_low:
                     return rem_ver or "v1.7"
-                if "artistadebastardo" in t_name_low or "artistadebastardo" in folder_low:
-                    return rem_ver or "v1.2.0"
-                if "artmiel" in t_name_low or "artmiel" in folder_low:
-                    return rem_ver or "v5.5"
                 if "asketo" in t_name_low or "asketo" in folder_low:
                     return rem_ver or "2020.09.18"
                 if (
@@ -1076,9 +1093,7 @@ class ModUpdater:
                 if "ayone" in t_name_low or "ayone" in folder_low:
                     return rem_ver or "2025.01.11"
                 if "azmodan22" in t_name_low or "azmodan22" in folder_low:
-                    return "2025.02.05"
-                if "404dyma" in t_name_low or "404dyma" in folder_low:
-                    return rem_ver or "v1.0.0"
+                    return rem_ver or "2024.12.20"
                 if "baiqing" in t_name_low or "baiqing" in folder_low:
                     return rem_ver or "2026.05.20"
                 if "batyastudio" in t_name_low or "batyastudio" in folder_low:
@@ -1109,8 +1124,6 @@ class ModUpdater:
                     return rem_ver or "v3.0"
                 if "bobahloo" in t_name_low or "bobahloo" in folder_low:
                     return rem_ver or "v1.4.6"
-                if "bungholio" in t_name_low or "bungholio" in folder_low:
-                    return rem_ver or "v1.0.2"
                 if rpo_channel == "free" and rem_ver:
                     return rem_ver
                 ref_loc_ver = loc_ver or meta_ver

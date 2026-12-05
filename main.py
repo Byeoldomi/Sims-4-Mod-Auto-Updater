@@ -40,8 +40,10 @@ from src.updater import ModUpdater
 from src.utils import (
     _get_shared_strict_ssl_context,
     get_cached_file_sha256,
+    is_allowed_download_url,
     is_safe_subpath,
     is_valid_https_url,
+    log_security_warning,
     normalize_mod_filename_key,
     probe_remote_mod_hashes,
 )
@@ -281,18 +283,96 @@ class Sims4ModUpdaterAPI:
             self._clear_daily_scan_cache()
             return None
 
+        filtered_mods: List[Dict[str, Any]] = []
+        filtered_mod_cache: Dict[str, Any] = {}
+        for entry in mods_list:
+            if not isinstance(entry, dict):
+                continue
+            mod_id = str(entry.get("id") or "")
+            mod_name = entry.get("name") or entry.get("fileName") or mod_id
+            bundle = mod_cache.get(mod_id)
+            update_info = bundle.get("update_info") if isinstance(bundle, dict) else None
+
+            primary_urls: List[str] = []
+            if entry.get("pageUrl"):
+                primary_urls.append(str(entry["pageUrl"]))
+            if isinstance(update_info, dict):
+                for u_key in ("download_url", "page_url"):
+                    if update_info.get(u_key):
+                        primary_urls.append(str(update_info[u_key]))
+
+            blocked_primary = next((u for u in primary_urls if not is_allowed_download_url(u)), "")
+            if blocked_primary:
+                log_security_warning(
+                    f"[스캔 캐시 로딩 차단] 허용되지 않는 도메인 링크가 포함된 모드 항목을 목록에서 제외합니다: "
+                    f"name={mod_name!r} | url={blocked_primary!r}"
+                )
+                continue
+
+            if isinstance(bundle, dict):
+                safe_bundle = dict(bundle)
+                if isinstance(update_info, dict):
+                    safe_info = dict(update_info)
+                    if isinstance(safe_info.get("candidate_links"), list):
+                        kept_cands = []
+                        for cand in safe_info["candidate_links"]:
+                            cand_u = (
+                                str(cand[2])
+                                if isinstance(cand, (list, tuple)) and len(cand) >= 3
+                                else (str(cand.get("url") or "") if isinstance(cand, dict) else "")
+                            )
+                            if cand_u and not is_allowed_download_url(cand_u):
+                                log_security_warning(
+                                    f"[스캔 캐시 로딩 차단] 후보 링크에서 허용되지 않는 도메인을 제외했습니다: "
+                                    f"name={mod_name!r} | url={cand_u!r}"
+                                )
+                                continue
+                            kept_cands.append(cand)
+                        safe_info["candidate_links"] = kept_cands
+
+                    if isinstance(safe_info.get("post_install_overlays"), list):
+                        kept_overlays = []
+                        for ov in safe_info["post_install_overlays"]:
+                            ov_u = str(ov.get("url") or "") if isinstance(ov, dict) else ""
+                            if ov_u and not is_allowed_download_url(ov_u):
+                                log_security_warning(
+                                    f"[스캔 캐시 로딩 차단] 후속 오버레이에서 허용되지 않는 도메인을 제외했습니다: "
+                                    f"name={mod_name!r} | url={ov_u!r}"
+                                )
+                                continue
+                            kept_overlays.append(ov)
+                        safe_info["post_install_overlays"] = kept_overlays
+
+                    if isinstance(safe_info.get("all_files"), list):
+                        kept_files = []
+                        for f_item in safe_info["all_files"]:
+                            f_u = str(f_item[1]) if isinstance(f_item, (list, tuple)) and len(f_item) >= 2 else ""
+                            if f_u and not is_allowed_download_url(f_u):
+                                log_security_warning(
+                                    f"[스캔 캐시 로딩 차단] 파일 목록에서 허용되지 않는 도메인을 제외했습니다: "
+                                    f"name={mod_name!r} | url={f_u!r}"
+                                )
+                                continue
+                            kept_files.append(f_item)
+                        safe_info["all_files"] = kept_files
+
+                    safe_bundle["update_info"] = safe_info
+                filtered_mod_cache[mod_id] = safe_bundle
+
+            filtered_mods.append(entry)
+
         summary = data.get("summary")
-        if not isinstance(summary, dict):
-            summary = self._summarize_mods(mods_list)
+        if len(filtered_mods) != len(mods_list) or not isinstance(summary, dict):
+            summary = self._summarize_mods(filtered_mods)
 
         with self._cache_lock:
-            self._mod_cache = mod_cache
+            self._mod_cache = filtered_mod_cache
 
         return {
             "scan_date": today_str,
             "scanned_at": str(data.get("scanned_at") or today_str),
             "mods_folder": str(mods_folder.resolve()),
-            "mods": mods_list,
+            "mods": filtered_mods,
             "summary": summary,
         }
 

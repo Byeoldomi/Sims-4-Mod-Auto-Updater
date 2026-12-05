@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-APP_NAME = "Sims4ModUpdater_v0.1.6"
+APP_NAME = "Sims4ModUpdater_v0.1.7"
 ENTRY_SCRIPT = "main.py"
 ICON_PATH = Path(__file__).parent.resolve() / "ui" / "app_icon.ico"
 

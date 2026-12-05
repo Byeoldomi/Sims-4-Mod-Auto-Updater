@@ -42,6 +42,10 @@ MAX_STREAM_ELAPSED_SECONDS: float = 300.0  # 스트리밍 다운로드 전체 �
 MAX_HTTPS_REDIRECTS: int = 10  # 최대 허용 HTTPS 리다이렉트 홉 수
 REDIRECT_STATUS_CODES: FrozenSet[int] = frozenset({301, 302, 303, 307, 308})
 
+# 저작권 침해 우려 등으로 다운로드를 전면 차단할 도메인 및 호스트 키워드 목록
+BLOCKED_DOWNLOAD_DOMAINS: Tuple[str, ...] = ("modsfire.com",)
+BLOCKED_DOWNLOAD_HOST_KEYWORDS: Tuple[str, ...] = ("modsfire",)
+
 # [블랙리스트] 압축 해제 전 엔트리 헤더 검사 단계에서 단 하나라도 발견 시 즉시 격리·삭제할 실행/스크립트 계열 위험 확장자
 DANGEROUS_ARCHIVE_EXTENSIONS: FrozenSet[str] = frozenset({
     ".exe",
@@ -539,6 +543,50 @@ def validate_archive_entries_via_tar(archive_path: Path, temp_extract_dir: Path)
             )
 
 
+def is_allowed_download_url(url: str) -> bool:
+    """다운로드 대상 URL의 호스트명(netloc)을 검사하여 차단 도메인 여부를 판별합니다.
+
+    - `urllib.parse.urlparse`로 추출한 호스트명을 대소문자 구분 없이 검사합니다.
+    - 차단 도메인(`modsfire.com`)과 일치하거나 `.modsfire.com` 서브도메인으로 끝나는 경우,
+      또는 호스트명에 `modsfire` 문자열이 포함된 경우 `False`를 반환합니다.
+    - 빈 문자열, 비문자열, 비허용 스킴, 형식 오류 URL도 안전하게 `False`를 반환합니다.
+    """
+    if not isinstance(url, str) or not url.strip():
+        return False
+
+    candidate = url.strip()
+    if any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in candidate):
+        return False
+
+    try:
+        parsed = urllib.parse.urlparse(candidate)
+        if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+            return False
+        port = parsed.port
+        if port is not None and not (1 <= port <= 65535):
+            return False
+        raw_host = parsed.hostname
+    except ValueError:
+        return False
+
+    if not raw_host:
+        return False
+
+    host_low = raw_host.strip().lower().rstrip(".")
+    if not host_low:
+        return False
+
+    for domain in BLOCKED_DOWNLOAD_DOMAINS:
+        if host_low == domain or host_low.endswith(f".{domain}"):
+            return False
+
+    for keyword in BLOCKED_DOWNLOAD_HOST_KEYWORDS:
+        if keyword in host_low:
+            return False
+
+    return True
+
+
 def validate_https_url(
     url: str,
     *,
@@ -597,6 +645,9 @@ def validate_https_url(
         or host_low.endswith((".localhost", ".local", ".localdomain"))
     ):
         _reject(f"로컬 호스트 주소('{host_low}')로의 접근은 보안상 차단됩니다.")
+
+    if not is_allowed_download_url(clean_url):
+        _reject(f"차단된 도메인('{host_low}')로의 요청은 허용되지 않습니다.")
 
     try:
         ip_obj = ipaddress.ip_address(host_low)
@@ -1239,6 +1290,9 @@ def download_file(
     target_mod_name: Optional[str] = None,
 ) -> Path:
     """HTTPS 전용 검증 및 리다이렉트 프로토콜 다운그레이드 차단을 적용하여 파일을 안전하게 다운로드합니다."""
+    if not is_allowed_download_url(url):
+        log_security_warning(f"[모드 파일 다운로드 차단] 차단된 도메인 또는 잘못된 URL입니다: url={url!r}")
+        raise InsecureUrlSecurityError(f"[보안 차단] 허용되지 않는 다운로드 URL입니다: {url!r}")
     validate_https_url(url, allow_fragment=True, purpose="모드 파일 다운로드")
     dest_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -1290,6 +1344,9 @@ def download_file(
         if mf_res.get("download_url"):
             url = mf_res["download_url"]
 
+    if not is_allowed_download_url(url):
+        log_security_warning(f"[모드 파일 다운로드 차단] 추출된 다운로드 URL이 차단된 도메인입니다: url={url!r}")
+        raise InsecureUrlSecurityError(f"[보안 차단] 허용되지 않는 다운로드 URL입니다: {url!r}")
     validate_https_url(url, allow_fragment=True, purpose="모드 파일 최종 다운로드 URL")
 
     headers = {
@@ -1317,7 +1374,30 @@ def download_file(
                 validate_https_url(url, allow_fragment=True, purpose="Itch.io 재발급 다운로드 URL")
                 response = safe_https_get(url, headers=headers, stream=True, timeout=DEFAULT_DOWNLOAD_TIMEOUT)
 
-        # 리다이렉트 최종 URL에 대해서도 HTTPS 전용 및 SSRF 재검증
+        # 리다이렉트 최종 URL 및 중간 경유 URL에 대해서도 차단 도메인·HTTPS 전용·SSRF 재검증 (파일 저장 전 차단)
+        redirect_candidates: List[str] = []
+        for hist_resp in (getattr(response, "history", None) or []):
+            h_url = getattr(hist_resp, "url", None)
+            if h_url:
+                redirect_candidates.append(str(h_url))
+            h_headers = getattr(hist_resp, "headers", None)
+            if h_headers:
+                h_loc = h_headers.get("Location") or h_headers.get("location")
+                if h_loc:
+                    base_h = str(h_url or url)
+                    redirect_candidates.append(urllib.parse.urljoin(base_h, str(h_loc).strip()))
+        if response.url:
+            redirect_candidates.append(str(response.url))
+
+        for cand_resp_url in redirect_candidates:
+            if not is_allowed_download_url(cand_resp_url):
+                log_security_warning(
+                    f"[모드 파일 다운로드 차단] 리다이렉트 최종 URL이 차단된 도메인이어서 파일 저장을 중단합니다: url={cand_resp_url!r}"
+                )
+                raise InsecureUrlSecurityError(
+                    f"[보안 차단] 리다이렉트 대상이 허용되지 않는 도메인입니다: {cand_resp_url!r}"
+                )
+
         if response.url:
             validate_https_url(response.url, allow_fragment=True, purpose="모드 다운로드 최종 응답 URL")
 

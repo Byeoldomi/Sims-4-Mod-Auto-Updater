@@ -25,6 +25,7 @@ from src.utils import (
     NetworkSecurityError,
     SafeHttpsSession,
     collapse_dotted_acronyms,
+    is_allowed_download_url,
     is_auxiliary_non_mod_archive,
     is_valid_https_url,
     log_security_warning,
@@ -5174,66 +5175,6 @@ KNOWN_CATALOG = [
     },
     {
         "keywords": [
-            "ww_artistadebastardo_animations.package",
-            "ww_artistadebastardo_animations.zip",
-            "ww_artistadebastardo_animations",
-            "ww_artistadebastardo",
-            "artistadebastardo_ww",
-            "artistadebastardo ww",
-            "artistadebastardo_anim",
-            "artistadebastardo anim",
-            "artistadebastardo_animations",
-            "artistadebastardo animations",
-            "artistadebastardo",
-            "ww animation - artistadebastardo",
-        ],
-        "ww_creator_aliases": ["artistadebastardo"],
-        "name": "WW Animation - ArtistadeBastardo",
-        "creator": "ArtistadeBastardo",
-        "mod_title": "WW Animation - ArtistadeBastardo",
-        "override_mod_title": True,
-        "is_ww_animation": True,
-        "version": "1.2.0",
-        "links": [
-            (
-                "ModsFire (공식)",
-                "ArtistadeBastardo WW Animations | ModsFire",
-                "https://modsfire.com/S4eaS0B7TRa37dP",
-            )
-        ],
-    },
-    {
-        "keywords": [
-            "ww_artmiel_animations.package",
-            "ww_artmiel_animations.zip",
-            "ww_artmiel_animations",
-            "ww_artmiel",
-            "artmiel_ww",
-            "artmiel ww",
-            "artmiel_anim",
-            "artmiel anim",
-            "artmiel_animations",
-            "artmiel animations",
-            "artmiel",
-            "ww animation - artmiel",
-        ],
-        "ww_creator_aliases": ["artmiel"],
-        "name": "WW Animation - Artmiel",
-        "creator": "Artmiel",
-        "mod_title": "WW Animation - Artmiel",
-        "override_mod_title": True,
-        "is_ww_animation": True,
-        "version": "5.5",
-        "links": [
-            (
-                "ModsFire (공식)",
-                "Artmiel WW Animations | ModsFire",
-                "https://modsfire.com/vui05Fs8Cf6jE5J",
-            )
-        ],
-    },
-    {
-        "keywords": [
             "ww_asketo_animations.package",
             "ww_asketo_animations.zip",
             "ww_asketo_animations",
@@ -5408,56 +5349,13 @@ KNOWN_CATALOG = [
         "mod_title": "WW Animation - Azmodan22",
         "override_mod_title": True,
         "is_ww_animation": True,
-        "version": "2025.02.05",
-        "post_install_overlays": [
-            {
-                "label": "Gold_Normal (2025.02.05)",
-                "url": "https://modsfire.com/dy5R4F25s834UeD",
-                "version": "2025.02.05",
-                "target_tokens": ["gold_normal", "gold normal"],
-            }
-        ],
+        "version": "2024.12.20",
         "links": [
             (
-                "Wicked.cc (공식 · 2024.12.20 기본팩)",
+                "Wicked.cc (공식)",
                 "Azmodan22 WickedWhims Sex Animations - WickedCC",
                 "https://wicked.cc/animations/azmodan22/azmodan22-wickedwhims-sex-animations",
             ),
-            (
-                "ModsFire (공식 · Gold_Normal 2025.02.05)",
-                "Azmodan22 Gold_Normal (2025.02.05) | ModsFire",
-                "https://modsfire.com/dy5R4F25s834UeD",
-            ),
-        ],
-    },
-    {
-        "keywords": [
-            "ww_404dyma_animations.package",
-            "ww_404dyma_animations.zip",
-            "ww_404dyma_animations",
-            "ww_404dyma",
-            "404dyma_ww",
-            "404dyma ww",
-            "404dyma_anim",
-            "404dyma anim",
-            "404dyma_animations",
-            "404dyma animations",
-            "404dyma",
-            "ww animation - 404dyma",
-        ],
-        "ww_creator_aliases": ["404dyma"],
-        "name": "WW Animation - 404Dyma",
-        "creator": "404Dyma",
-        "mod_title": "WW Animation - 404Dyma",
-        "override_mod_title": True,
-        "is_ww_animation": True,
-        "version": "1.0.0",
-        "links": [
-            (
-                "ModsFire (공식)",
-                "404Dyma WW Animations | ModsFire",
-                "https://modsfire.com/Bky46TOd7C9vc8L",
-            )
         ],
     },
     {
@@ -5716,36 +5614,6 @@ KNOWN_CATALOG = [
             )
         ],
     },
-    {
-        "keywords": [
-            "ww_bungholio_animations.package",
-            "ww_bungholio_animations.zip",
-            "ww_bungholio_animations",
-            "ww_bungholio",
-            "bungholio_ww",
-            "bungholio ww",
-            "bungholio_anim",
-            "bungholio anim",
-            "bungholio_animations",
-            "bungholio animations",
-            "bungholio",
-            "ww animation - bungholio",
-        ],
-        "ww_creator_aliases": ["bungholio"],
-        "name": "WW Animation - Bungholio",
-        "creator": "Bungholio",
-        "mod_title": "WW Animation - Bungholio",
-        "override_mod_title": True,
-        "is_ww_animation": True,
-        "version": "1.0.2",
-        "links": [
-            (
-                "ModsFire (공식)",
-                "Bungholio WW Animations | ModsFire",
-                "https://modsfire.com/V41mpHq6yH8MR5i",
-            )
-        ],
-    },
 ]
 
 # 신뢰할 수 있는 심즈 4 배포 도메인 목록
@@ -5755,7 +5623,6 @@ RELIABLE_DOMAINS = [
     ("itch.io", "Itch.io"),
     ("modthesims.info", "ModTheSims"),
     ("simfileshare.net", "SimFileShare"),
-    ("modsfire.com", "ModsFire"),
     ("tumblr.com", "Tumblr"),
     ("postype.com", "포스타입 (Postype)"),
     ("blog.naver.com", "네이버 블로그 참고 (무료)"),
@@ -6583,6 +6450,64 @@ _COMPILED_CATALOG_LEN = -1
 _COMPILED_CATALOG_ITEMS: List[Tuple[Dict[str, Any], List[Tuple[str, str]]]] = []
 
 
+def _sanitize_catalog_item(item: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """카탈로그 항목의 링크 및 오버레이 URL을 검증하여 차단 도메인(예: modsfire)을 제거합니다."""
+    if not isinstance(item, dict):
+        return None
+
+    item_name = item.get("name") or item.get("mod_title") or ""
+    raw_links = item.get("links") or []
+    raw_paid_links = item.get("paid_links") or []
+    raw_overlays = item.get("post_install_overlays") or []
+
+    def _filter_links(links_seq: Any) -> Tuple[List[Any], bool]:
+        kept: List[Any] = []
+        changed = False
+        for lk in links_seq:
+            u = str(lk[2]) if isinstance(lk, (list, tuple)) and len(lk) >= 3 else ""
+            if not is_allowed_download_url(u):
+                log_security_warning(
+                    f"[카탈로그 로딩 차단] 허용되지 않는 도메인 링크를 제외했습니다: name={item_name!r} | url={u!r}"
+                )
+                changed = True
+                continue
+            kept.append(lk)
+        return kept, changed
+
+    safe_links, links_changed = _filter_links(raw_links)
+    safe_paid_links, paid_changed = _filter_links(raw_paid_links)
+
+    safe_overlays: List[Dict[str, Any]] = []
+    overlays_changed = False
+    for ov in raw_overlays:
+        u = str(ov.get("url") or "") if isinstance(ov, dict) else ""
+        if not is_allowed_download_url(u):
+            log_security_warning(
+                f"[카탈로그 로딩 차단] 허용되지 않는 도메인 오버레이를 제외했습니다: name={item_name!r} | url={u!r}"
+            )
+            overlays_changed = True
+            continue
+        safe_overlays.append(ov)
+
+    if (raw_links or raw_paid_links) and not safe_links and not safe_paid_links:
+        log_security_warning(
+            f"[카탈로그 로딩 차단] 유효한 다운로드 링크가 없어 카탈로그 항목을 목록에서 제외합니다: name={item_name!r}"
+        )
+        return None
+
+    if not (links_changed or paid_changed or overlays_changed):
+        return item
+
+    sanitized = dict(item)
+    if "links" in item:
+        sanitized["links"] = safe_links
+    if "paid_links" in item:
+        sanitized["paid_links"] = safe_paid_links
+    if "post_install_overlays" in item:
+        sanitized["post_install_overlays"] = safe_overlays
+    return sanitized
+
+
 def _get_compiled_catalog() -> List[Tuple[Dict[str, Any], List[Tuple[str, str]]]]:
     """KNOWN_CATALOG 키워드를 소문자/정규화 형태로 사전 컴파일하여 반복 정규식 치환 비용을 제거합니다."""
     global _COMPILED_CATALOG_LEN, _COMPILED_CATALOG_ITEMS
@@ -6596,12 +6521,15 @@ def _get_compiled_catalog() -> List[Tuple[Dict[str, Any], List[Tuple[str, str]]]
             return _COMPILED_CATALOG_ITEMS
         compiled: List[Tuple[Dict[str, Any], List[Tuple[str, str]]]] = []
         for item in KNOWN_CATALOG:
+            sanitized_item = _sanitize_catalog_item(item)
+            if sanitized_item is None:
+                continue
             kw_pairs: List[Tuple[str, str]] = []
-            for kw in item["keywords"]:
+            for kw in sanitized_item["keywords"]:
                 kw_lower = kw.lower()
                 clean_kw = re.sub(r"[^a-zA-Z0-9가-힣]", "", kw_lower)
                 kw_pairs.append((kw_lower, clean_kw))
-            compiled.append((item, kw_pairs))
+            compiled.append((sanitized_item, kw_pairs))
         _COMPILED_CATALOG_ITEMS = compiled
         _COMPILED_CATALOG_LEN = cur_len
         return compiled
@@ -9133,74 +9061,6 @@ def _inspect_kemono_page(
         return None
 
 
-def _inspect_modsfire_page(
-    url: str,
-    target_mod_name: str,
-    headers: Dict[str, str],
-    timeout: int = 10,
-) -> Optional[Dict[str, Any]]:
-    """ModsFire 페이지(modsfire.com/<id>)에서 다운로드 링크(/d/...) 및 리다이렉트 최종 파일명을 추출합니다."""
-    validate_https_url(url, allow_fragment=True, purpose="ModsFire 페이지 조회")
-    try:
-        with SafeHttpsSession() as sess:
-            sess.headers.update({"User-Agent": headers["User-Agent"]})
-            r1 = sess.get(url, timeout=timeout)
-            if r1.status_code != 200:
-                return None
-
-            soup = BeautifulSoup(r1.text, "html.parser")
-            title_str = soup.title.get_text(" ", strip=True) if soup.title else ""
-
-            dl_cands: List[str] = []
-            for a in soup.find_all("a", href=True):
-                href = urllib.parse.urljoin(url, a["href"].strip())
-                h_low = href.lower()
-                if "/d/" in h_low and is_valid_https_url(href) and href not in dl_cands:
-                    dl_cands.append(href)
-            if not dl_cands:
-                for m_dl in re.finditer(r'https?://(?:www\.)?modsfire\.com/d/[A-Za-z0-9_-]+|/d/[A-Za-z0-9_-]+', r1.text):
-                    cand_u = urllib.parse.urljoin(url, m_dl.group(0).strip())
-                    if is_valid_https_url(cand_u) and cand_u not in dl_cands:
-                        dl_cands.append(cand_u)
-            if not dl_cands:
-                return None
-
-            for dl_href in dl_cands[:4]:
-                r2 = sess.get(dl_href, headers={"Referer": url}, stream=True, timeout=timeout)
-                try:
-                    if r2.status_code != 200:
-                        continue
-                    final_dl = r2.url or dl_href
-                    validate_https_url(final_dl, allow_fragment=True, purpose="ModsFire 최종 다운로드 URL")
-                    cd_hdr = r2.headers.get("Content-Disposition") or "" if hasattr(r2, "headers") else ""
-                    m_cd = re.search(r'filename\*?=(?:UTF-8\'\')?["\']?([^"\';\r\n]+)', cd_hdr, flags=re.IGNORECASE)
-                    if m_cd:
-                        fname = urllib.parse.unquote(m_cd.group(1).strip())
-                    else:
-                        fname = urllib.parse.unquote_plus(urllib.parse.urlparse(final_dl).path.split("/")[-1]).strip()
-                    fname = re.sub(r"\s+", " ", fname).strip()
-                    if not fname or "." not in fname:
-                        stem = Path(target_mod_name).stem or "modsfire_mod"
-                        fname = f"{stem}.package" if "gold" in target_mod_name.lower() else f"{stem}.zip"
-                    fn_ver = extract_version_from_filename(fname) or extract_version_from_filename(title_str)
-                    return {
-                        "status": "free_direct",
-                        "title": title_str or fname,
-                        "version": fn_ver.lstrip("vV") if fn_ver else "",
-                        "file_name": fname,
-                        "download_url": final_dl,
-                        "all_files": [(fname, final_dl)],
-                        "page_url": url,
-                    }
-                finally:
-                    r2.close()
-    except NetworkSecurityError:
-        raise
-    except Exception:
-        return None
-    return None
-
-
 def _inspect_dcinside_page(
     url: str,
     target_mod_name: str,
@@ -9864,12 +9724,6 @@ def inspect_remote_mod_page(
         km_res = _inspect_kemono_page(url, target_mod_name, headers, timeout=timeout)
         if km_res:
             return km_res
-        return {"status": "browser_required", "page_url": url}
-
-    if "modsfire.com/" in u_lower:
-        mf_page_res = _inspect_modsfire_page(url, target_mod_name, headers, timeout=timeout)
-        if mf_page_res:
-            return mf_page_res
         return {"status": "browser_required", "page_url": url}
 
     if "dcinside.com/" in u_lower:
