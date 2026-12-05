@@ -38,6 +38,7 @@ class ConfigManager:
             "manifest_path": "mods_manifest.json",
             "rpo_channel": "early_access",
             "ww_channel": "free",
+            "pep_channel": "free",
             "scan_subfolder": "",
         }
 
@@ -109,6 +110,17 @@ class ConfigManager:
     def set_ww_channel(self, channel: str) -> str:
         normalized = "paid" if str(channel or "").strip().lower() == "paid" else "free"
         self.config["ww_channel"] = normalized
+        self.save()
+        return normalized
+
+    @property
+    def pep_channel(self) -> str:
+        val = str(self.config.get("pep_channel") or "free").strip().lower()
+        return "paid" if val == "paid" else "free"
+
+    def set_pep_channel(self, channel: str) -> str:
+        normalized = "paid" if str(channel or "").strip().lower() == "paid" else "free"
+        self.config["pep_channel"] = normalized
         self.save()
         return normalized
 

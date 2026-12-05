@@ -37,7 +37,14 @@ from src.finder import (
 )
 from src.scanner import ModScanner
 from src.updater import ModUpdater
-from src.utils import _get_shared_strict_ssl_context, is_safe_subpath, is_valid_https_url
+from src.utils import (
+    _get_shared_strict_ssl_context,
+    get_cached_file_sha256,
+    is_safe_subpath,
+    is_valid_https_url,
+    normalize_mod_filename_key,
+    probe_remote_mod_hashes,
+)
 
 
 def resolve_ui_entry() -> Path:
@@ -56,7 +63,7 @@ def resolve_ui_entry() -> Path:
 class Sims4ModUpdaterAPI:
     """pywebview 프론트엔드(ui/app.js)와 Python 백엔드(src/*)를 연결하는 엔드포인트 클래스."""
 
-    SCAN_CACHE_SCHEMA_VERSION = 34
+    SCAN_CACHE_SCHEMA_VERSION = 38
 
     @staticmethod
     def _is_variant_installed(vc: Dict[str, Any], unit_names_low: set[str]) -> bool:
@@ -197,6 +204,7 @@ class Sims4ModUpdaterAPI:
             "scan_subfolder": str(scan_subfolder or ""),
             "rpo_channel": self.config_manager.rpo_channel,
             "ww_channel": self.config_manager.ww_channel,
+            "pep_channel": self.config_manager.pep_channel,
             "mods": self._json_safe(mods_list),
             "summary": self._json_safe(summary),
             "mod_cache": self._json_safe(mod_cache),
@@ -242,6 +250,10 @@ class Sims4ModUpdaterAPI:
             return None
 
         if data.get("ww_channel", "free") != self.config_manager.ww_channel:
+            self._clear_daily_scan_cache()
+            return None
+
+        if data.get("pep_channel", "free") != self.config_manager.pep_channel:
             self._clear_daily_scan_cache()
             return None
 
@@ -410,7 +422,10 @@ class Sims4ModUpdaterAPI:
         s = cls._unwrap_platform_version(s)
         if any(k in s for k in ("최신", "유료", "선배포", "확인", "링크")):
             return ""
-        return s.lstrip("vV").strip()
+        tok = s.lstrip("vV").strip()
+        if re.match(r"^[0-9]+\.[0-9]+(?:\.[0-9]+)*[LP]$", tok):
+            tok = tok[:-1]
+        return tok
 
     @classmethod
     def _is_remote_strictly_newer(cls, local_ver: str, remote_ver: str) -> Optional[bool]:
@@ -490,9 +505,18 @@ class Sims4ModUpdaterAPI:
                     file_mtime = int(raw_mtime) if raw_mtime is not None else 0
                 except (TypeError, ValueError):
                     file_mtime = 0
-                if not cur_v and not (file_size > 0 and asset_n):
+                local_sha = str(item.get("local_file_sha256") or "").strip().lower()
+                remote_sha = str(item.get("remote_sha256") or "").strip().lower()
+                if not cur_v and not (file_size > 0 and asset_n) and not local_sha:
                     continue
-                info = {"version": cur_v, "size": file_size, "mtime": file_mtime, "asset_name": asset_n}
+                info = {
+                    "version": cur_v,
+                    "size": file_size,
+                    "mtime": file_mtime,
+                    "asset_name": asset_n,
+                    "sha256": local_sha,
+                    "remote_sha256": remote_sha,
+                }
                 for key_field in ("local_file", "name"):
                     raw_k = str(item.get(key_field) or "").strip().lower()
                     if not raw_k:
@@ -500,6 +524,7 @@ class Sims4ModUpdaterAPI:
                     existing_info = ver_map.get(raw_k)
                     if (
                         existing_info is None
+                        or (info["sha256"] and not existing_info.get("sha256"))
                         or info["size"] > 0
                         or existing_info.get("size", 0) == 0
                     ):
@@ -551,15 +576,26 @@ class Sims4ModUpdaterAPI:
         )
         rpo_channel = self.config_manager.rpo_channel
         ww_channel = self.config_manager.ww_channel
+        pep_channel = self.config_manager.pep_channel
         folder_cat = (
-            check_known_catalog(folder_name, rpo_channel=rpo_channel, ww_channel=ww_channel)
+            check_known_catalog(
+                folder_name,
+                rpo_channel=rpo_channel,
+                ww_channel=ww_channel,
+                pep_channel=pep_channel,
+            )
             if allow_folder_cat
             else None
         )
         if folder_cat and _is_library_catalog_mismatch(folder_cat.get("matched_catalog", ""), primary_file):
             folder_cat = None
         catalog_hit = (
-            check_known_catalog(primary_file, rpo_channel=rpo_channel, ww_channel=ww_channel)
+            check_known_catalog(
+                primary_file,
+                rpo_channel=rpo_channel,
+                ww_channel=ww_channel,
+                pep_channel=pep_channel,
+            )
             or folder_cat
             or {}
         )
@@ -567,6 +603,7 @@ class Sims4ModUpdaterAPI:
             catalog_hit.get("matched_catalog") == "Relationship & Pregnancy Overhaul (RPO Collection)"
         )
         is_wickedwhims_catalog = catalog_hit.get("matched_catalog") == "WickedWhims"
+        is_pep_catalog = catalog_hit.get("matched_catalog") == "Perverted Expansion Pack"
         fn_ver = (
             extract_version_from_filename(primary_file)
             or (extract_version_from_filename(folder_name) if allow_folder_cat else "")
@@ -578,6 +615,7 @@ class Sims4ModUpdaterAPI:
         manifest_ver_raw = ""
         manifest_fallback_raw = ""
         manifest_file_verified = False
+        manifest_sha256_verified = False
         manifest_asset_name = ""
         if manifest_ver_map:
             candidate_files: List[Path] = []
@@ -599,7 +637,15 @@ class Sims4ModUpdaterAPI:
                         continue
                     m_size = int(m_info.get("size") or 0)
                     m_mtime = int(m_info.get("mtime") or 0)
-                    if m_size > 0:
+                    m_sha = str(m_info.get("sha256") or "").strip().lower()
+                    if m_sha:
+                        cur_cf_sha = get_cached_file_sha256(cf)
+                        if cur_cf_sha and cur_cf_sha == m_sha:
+                            manifest_file_verified = True
+                            manifest_sha256_verified = True
+                        elif cur_cf_sha and cur_cf_sha != m_sha:
+                            continue
+                    elif m_size > 0:
                         st = cf.stat()
                         if st.st_size != m_size:
                             continue
@@ -628,6 +674,7 @@ class Sims4ModUpdaterAPI:
                     primary_file,
                     rpo_channel=rpo_channel,
                     ww_channel=ww_channel,
+                    pep_channel=pep_channel,
                     is_ww_animation_hint=True,
                 )
                 or (
@@ -635,6 +682,7 @@ class Sims4ModUpdaterAPI:
                         meta.get("inferred_creator") or "",
                         rpo_channel=rpo_channel,
                         ww_channel=ww_channel,
+                        pep_channel=pep_channel,
                         is_ww_animation_hint=True,
                     )
                     if meta.get("inferred_creator")
@@ -675,7 +723,11 @@ class Sims4ModUpdaterAPI:
         if not local_ver:
             ver_cands = (
                 (meta.get("version"), manifest_fallback_raw)
-                if ((is_rpo_collection and rpo_channel == "free") or (is_wickedwhims_catalog and ww_channel == "paid"))
+                if (
+                    (is_rpo_collection and rpo_channel == "free")
+                    or (is_wickedwhims_catalog and ww_channel == "paid")
+                    or (is_pep_catalog and pep_channel == "paid")
+                )
                 else (catalog_hit.get("version"), meta.get("version"), manifest_fallback_raw)
             )
             for cand_ver in ver_cands:
@@ -734,6 +786,8 @@ class Sims4ModUpdaterAPI:
             or ("TURBODRIVER" if ("wicked" in primary_file.lower() and not is_ww_animation) else "")
             or "심즈4 크리에이터"
         )
+        if str(author).strip().lower() == "tmex":
+            author = "TwistedMexi"
 
         # 깔끔한 카드 타이틀 생성 (WW 애니메이션은 개별 팩 표시명/파일명을 우선 유지하여 다중 팩 구분 지원)
         anim_display_name = (
@@ -815,6 +869,8 @@ class Sims4ModUpdaterAPI:
                 mod_cfg["homepage"] = ""
         mod_cfg["name"] = primary_file or folder_name
         mod_cfg["file_path"] = primary_path
+        mod_cfg["unit_files"] = list(unit.get("unit_files") or [])
+        mod_cfg["installed_paths"] = list(unit.get("unit_files") or [])
         mod_cfg["install_folder"] = unit.get("install_folder") or ""
         mod_cfg["current_version"] = local_ver.lstrip("vV") if local_ver else ""
         is_wickedwhims = is_wickedwhims_catalog or mod_cfg.get("source_type") == "wickedwhims"
@@ -822,6 +878,8 @@ class Sims4ModUpdaterAPI:
             mod_cfg["rpo_channel"] = rpo_channel
         if is_wickedwhims:
             mod_cfg["ww_channel"] = ww_channel
+        if is_pep_catalog:
+            mod_cfg["pep_channel"] = pep_channel
 
         display_local_ver = local_ver or "버전 미표기"
         catalog_url = str(catalog_hit.get("primary_url") or "").strip()
@@ -862,7 +920,11 @@ class Sims4ModUpdaterAPI:
                         else (
                             str(vc.get("channel") or "") == ww_channel
                             if cat_modal_mode == "ww_channel"
-                            else self._is_variant_installed(vc, p1_names_low)
+                            else (
+                                str(vc.get("channel") or "") == pep_channel
+                                if cat_modal_mode == "pep_channel"
+                                else self._is_variant_installed(vc, p1_names_low)
+                            )
                         )
                     ),
                 }
@@ -874,6 +936,8 @@ class Sims4ModUpdaterAPI:
                 cat_selected_variant = f"rpo_channel:{rpo_channel}"
             elif cat_modal_mode == "ww_channel":
                 cat_selected_variant = f"ww_channel:{ww_channel}"
+            elif cat_modal_mode == "pep_channel":
+                cat_selected_variant = f"pep_channel:{pep_channel}"
             elif cat_modal_mode == "multi_file_select":
                 cat_selected_variant = "download_mode:all"
             elif cat_option_choices:
@@ -919,7 +983,9 @@ class Sims4ModUpdaterAPI:
                 "optionModalPrompt": cat_modal_prompt,
                 "rpoChannel": rpo_channel if is_rpo_collection else "",
                 "wwChannel": ww_channel if is_wickedwhims else "",
+                "pepChannel": pep_channel if is_pep_catalog else "",
                 "isWwAnimation": is_ww_animation,
+                "requiresBrowser": False,
             }
             return mod_id, {
                 "entry": entry,
@@ -939,6 +1005,8 @@ class Sims4ModUpdaterAPI:
 
         if update_info.get("matched_creator"):
             author = str(update_info["matched_creator"])
+        if str(author).strip().lower() == "tmex":
+            author = "TwistedMexi"
 
         raw_latest = str(update_info.get("latest_version") or "").strip()
         latest_ver_clean = self._unwrap_platform_version(raw_latest)
@@ -1047,7 +1115,7 @@ class Sims4ModUpdaterAPI:
                 status_text = "최신버전"
                 display_latest_ver = latest_ver_clean or display_local_ver
                 checked = False
-                disabled = False
+                disabled = True
             else:
                 status_type = "manual"
                 status_text = "수동 확인"
@@ -1060,11 +1128,24 @@ class Sims4ModUpdaterAPI:
                 status_text = "최신버전"
                 display_latest_ver = latest_ver_clean or display_local_ver
                 checked = False
-                disabled = False
+                disabled = True
             else:
                 status_type = "manual"
                 status_text = "수동 확인"
                 display_latest_ver = latest_ver_clean or "v187.18"
+                checked = False
+                disabled = True
+        elif is_pep_catalog and pep_channel == "paid":
+            if newer_cmp is False and local_ver:
+                status_type = "latest"
+                status_text = "최신버전"
+                display_latest_ver = latest_ver_clean or display_local_ver
+                checked = False
+                disabled = True
+            else:
+                status_type = "manual"
+                status_text = "수동 확인"
+                display_latest_ver = latest_ver_clean or "v4.8.0"
                 checked = False
                 disabled = True
         elif requires_browser:
@@ -1073,7 +1154,7 @@ class Sims4ModUpdaterAPI:
                 status_text = "최신버전"
                 display_latest_ver = latest_ver_clean or display_local_ver
                 checked = False
-                disabled = False
+                disabled = True
             else:
                 status_type = "manual"
                 status_text = "수동 확인"
@@ -1081,7 +1162,23 @@ class Sims4ModUpdaterAPI:
                 checked = False
                 disabled = True
         elif direct_file:
-            if newer_cmp is not None:
+            local_sha256 = ""
+            if primary_path:
+                try:
+                    loc_sha_p = Path(primary_path)
+                    if loc_sha_p.exists() and loc_sha_p.is_file():
+                        local_sha256 = get_cached_file_sha256(loc_sha_p)
+                except OSError:
+                    local_sha256 = ""
+
+            rem_sha256 = str(update_info.get("remote_sha256") or "").strip().lower()
+            sha256_matched_latest = bool(update_info.get("sha256_verified_latest")) or bool(
+                local_sha256 and rem_sha256 and local_sha256 == rem_sha256
+            )
+
+            if sha256_matched_latest:
+                is_updatable = False
+            elif newer_cmp is not None:
                 is_updatable = bool(newer_cmp)
             else:
                 same_verified_asset = (
@@ -1094,6 +1191,140 @@ class Sims4ModUpdaterAPI:
                     and (remote_file_size <= 0 or local_fsize == remote_file_size)
                 )
                 is_updatable = False if same_verified_asset else bool(update_info.get("has_update"))
+
+            per_file_remote_sha: Dict[str, str] = {}
+            if (
+                is_updatable
+                and not sha256_matched_latest
+                and local_sha256
+                and update_info.get("download_url")
+            ):
+                loc_primary = Path(primary_path)
+                unit_paths = [
+                    Path(uf) for uf in unit.get("unit_files", [])
+                    if uf and Path(uf).exists() and Path(uf).is_file()
+                ]
+                if not unit_paths and loc_primary.exists() and loc_primary.is_file():
+                    unit_paths = [loc_primary]
+                all_rem_files = update_info.get("all_remote_files") or []
+                if update_info.get("is_multi_file_bundle") and len(all_rem_files) >= 2:
+                    rem_by_name: Dict[str, Tuple[str, str]] = {}
+                    rem_by_norm: Dict[str, Tuple[str, str]] = {}
+                    for rfn, rdl in all_rem_files:
+                        if not rfn or not rdl:
+                            continue
+                        rfn_s = str(rfn)
+                        rdl_s = str(rdl)
+                        leaf_low = Path(rfn_s).name.lower()
+                        rem_by_name.setdefault(leaf_low, (rfn_s, rdl_s))
+                        rnk = normalize_mod_filename_key(leaf_low)
+                        if rnk:
+                            rem_by_norm.setdefault(rnk, (rfn_s, rdl_s))
+                    matched_pairs: List[Tuple[Path, str, str]] = []
+                    can_verify_all = bool(unit_paths)
+                    for uf_p in unit_paths:
+                        uf_low = uf_p.name.lower()
+                        rem_entry = rem_by_name.get(uf_low) or rem_by_norm.get(normalize_mod_filename_key(uf_low))
+                        if not rem_entry:
+                            can_verify_all = False
+                            break
+                        matched_pairs.append((uf_p, rem_entry[0], rem_entry[1]))
+                    if can_verify_all:
+                        all_match = True
+                        matched_hashes: Dict[str, str] = {}
+                        for uf_p, rem_fn, rem_dl in matched_pairs:
+                            u_sha = get_cached_file_sha256(uf_p)
+                            if not u_sha:
+                                all_match = False
+                                break
+                            p_res = probe_remote_mod_hashes(
+                                rem_dl,
+                                page_url=page_url,
+                                target_mod_name=rem_fn,
+                                expected_file_name=uf_p.name,
+                            )
+                            if p_res.get("status") != "ok":
+                                all_match = False
+                                break
+                            m_h = p_res.get("member_hashes") or {}
+                            p_sha = str(p_res.get("file_sha256") or "").strip().lower()
+                            exp_sha = (
+                                m_h.get(uf_p.name.lower())
+                                or m_h.get(normalize_mod_filename_key(uf_p.name))
+                                or p_sha
+                            )
+                            if not exp_sha or u_sha != str(exp_sha).strip().lower():
+                                all_match = False
+                                break
+                            matched_hashes[uf_p.name.lower()] = u_sha
+                        if all_match:
+                            per_file_remote_sha.update(matched_hashes)
+                            sha256_matched_latest = True
+                            rem_sha256 = local_sha256
+                else:
+                    probe_res = probe_remote_mod_hashes(
+                        str(update_info["download_url"]),
+                        page_url=page_url,
+                        target_mod_name=clean_title or primary_file,
+                        expected_file_name=loc_primary.name,
+                    )
+                    if probe_res.get("status") == "ok":
+                        m_hashes = probe_res.get("member_hashes") or {}
+                        probe_sha = str(probe_res.get("file_sha256") or "").strip().lower()
+                        if len(unit_paths) > 1 and m_hashes:
+                            all_match = True
+                            matched_hashes = {}
+                            for uf_p in unit_paths:
+                                u_sha = get_cached_file_sha256(uf_p)
+                                exp_sha = m_hashes.get(uf_p.name.lower()) or m_hashes.get(normalize_mod_filename_key(uf_p.name))
+                                if not u_sha or not exp_sha or u_sha != str(exp_sha).strip().lower():
+                                    all_match = False
+                                    break
+                                matched_hashes[uf_p.name.lower()] = u_sha
+                            if all_match:
+                                per_file_remote_sha.update(matched_hashes)
+                                sha256_matched_latest = True
+                                rem_sha256 = local_sha256
+                        else:
+                            cand_rem_sha = (
+                                m_hashes.get(loc_primary.name.lower())
+                                or m_hashes.get(normalize_mod_filename_key(loc_primary.name))
+                                or probe_sha
+                            )
+                            if cand_rem_sha and local_sha256 == str(cand_rem_sha).strip().lower():
+                                per_file_remote_sha[loc_primary.name.lower()] = local_sha256
+                                sha256_matched_latest = True
+                                rem_sha256 = local_sha256
+                if sha256_matched_latest:
+                    is_updatable = False
+                    update_info["sha256_verified_latest"] = True
+                    update_info["remote_sha256"] = rem_sha256
+                    update_info["has_update"] = False
+
+            if (
+                sha256_matched_latest
+                and not manifest_sha256_verified
+                and updater is not None
+                and page_url
+                and is_valid_https_url(page_url)
+            ):
+                pin_file_names: List[str] = []
+                for uf_str in (unit.get("unit_files") or []):
+                    uf_leaf = Path(str(uf_str)).name
+                    if uf_leaf and uf_leaf.lower() not in {p.lower() for p in pin_file_names}:
+                        pin_file_names.append(uf_leaf)
+                if not pin_file_names and primary_path:
+                    pin_file_names.append(Path(primary_path).name)
+                for pfn in pin_file_names:
+                    updater.pin_verified_url(
+                        mod_cfg,
+                        page_url,
+                        latest_ver_clean or local_ver,
+                        local_file_name=pfn,
+                        asset_name=asset_name,
+                        remote_sha256=per_file_remote_sha.get(pfn.lower(), rem_sha256 or local_sha256),
+                    )
+
             if is_updatable:
                 status_type = "update"
                 status_text = "업데이트 가능"
@@ -1103,6 +1334,8 @@ class Sims4ModUpdaterAPI:
             else:
                 status_type = "latest"
                 status_text = "최신버전"
+                if sha256_matched_latest and latest_ver_clean:
+                    display_local_ver = latest_ver_clean
                 display_latest_ver = latest_ver_clean or display_local_ver
                 checked = False
                 disabled = False
@@ -1134,7 +1367,11 @@ class Sims4ModUpdaterAPI:
                     else (
                         str(vc.get("channel") or "") == ww_channel
                         if option_modal_mode == "ww_channel"
-                        else self._is_variant_installed(vc, unit_names_low)
+                        else (
+                            str(vc.get("channel") or "") == pep_channel
+                            if option_modal_mode == "pep_channel"
+                            else self._is_variant_installed(vc, unit_names_low)
+                        )
                     )
                 ),
             }
@@ -1147,6 +1384,9 @@ class Sims4ModUpdaterAPI:
             update_info["selected_variant"] = selected_variant
         elif option_modal_mode == "ww_channel":
             selected_variant = f"ww_channel:{ww_channel}"
+            update_info["selected_variant"] = selected_variant
+        elif option_modal_mode == "pep_channel":
+            selected_variant = f"pep_channel:{pep_channel}"
             update_info["selected_variant"] = selected_variant
         elif option_modal_mode == "multi_file_select":
             selected_variant = str(update_info.get("selected_variant") or "download_mode:all")
@@ -1206,7 +1446,9 @@ class Sims4ModUpdaterAPI:
             "optionModalPrompt": option_modal_prompt,
             "rpoChannel": rpo_channel if is_rpo_collection else "",
             "wwChannel": ww_channel if is_wickedwhims else "",
+            "pepChannel": pep_channel if is_pep_catalog else "",
             "isWwAnimation": is_ww_animation,
+            "requiresBrowser": requires_browser,
         }
 
         return mod_id, {
@@ -1220,7 +1462,7 @@ class Sims4ModUpdaterAPI:
     # 프론트엔드 노출 엔드포인트 (pywebview JS API)
     # ------------------------------------------------------------------
     def get_initial_state(self) -> Dict[str, Any]:
-        """[Endpoint 1] 당일 스캔 캐시가 유효하면 즉시 복원하고, 자정이 지났거나 캐시가 없으면 로컬 선스캔을 반환합니다."""
+        """[Endpoint 1] 당일 스캔 캐시가 유효하면 즉시 복원하고, 없으면 로컬 선스캔을 반환합니다."""
         mods_folder = self._resolve_mods_folder()
         scan_target, scan_sub = self._resolve_scan_target(mods_folder)
         scope_display = self._resolve_scope_display_label(mods_folder, scan_sub)
@@ -1472,7 +1714,7 @@ class Sims4ModUpdaterAPI:
             return {"ok": False, "error": str(exc)}
 
     def scan_mods(self, check_remote: bool = True) -> Dict[str, Any]:
-        """[Endpoint 3] 로컬 'Mods' 폴더(또는 지정된 하위 폴더) 스캔 및 ThreadPoolExecutor 병렬 원격 최신 버전 조회를 수행합니다."""
+        """[Endpoint 3] 로컬 'Mods' 폴더(또는 지정된 하위 폴더) 스캔 및 병렬 원격 최신 버전 조회를 수행합니다."""
         with self._cache_lock:
             self._scan_seq += 1
             current_seq = self._scan_seq
@@ -1818,7 +2060,11 @@ class Sims4ModUpdaterAPI:
                 entry.get("optionModalMode") == "ww_channel"
                 or chosen_name.lower().startswith("ww_channel:")
             )
-            is_channel_switch = is_rpo_channel_mode or is_ww_channel_mode
+            is_pep_channel_mode = (
+                entry.get("optionModalMode") == "pep_channel"
+                or chosen_name.lower().startswith("pep_channel:")
+            )
+            is_channel_switch = is_rpo_channel_mode or is_ww_channel_mode or is_pep_channel_mode
             channel_unit_copy = dict(unit) if is_channel_switch else {}
             channel_conflicts = list(entry.get("conflictPaths") or []) if is_channel_switch else []
 
@@ -1826,6 +2072,9 @@ class Sims4ModUpdaterAPI:
             if is_ww_channel_mode:
                 next_channel = "paid" if "paid" in chosen_name.lower() else "free"
                 self.config_manager.set_ww_channel(next_channel)
+            elif is_pep_channel_mode:
+                next_channel = "paid" if "paid" in chosen_name.lower() else "free"
+                self.config_manager.set_pep_channel(next_channel)
             else:
                 next_channel = "free" if "free" in chosen_name.lower() else "early_access"
                 self.config_manager.set_rpo_channel(next_channel)
@@ -1869,6 +2118,12 @@ class Sims4ModUpdaterAPI:
                     if next_channel == "paid"
                     else "무료 버전 (Wicked.cc v185k · 자동 업데이트)"
                 )
+            elif is_pep_channel_mode:
+                channel_label = (
+                    "선배포 버전 (v4.8.0 · 수동 확인)"
+                    if next_channel == "paid"
+                    else "무료 버전 (LoversLab v3.0.1 · 자동 업데이트)"
+                )
             else:
                 channel_label = "무료 버전 (자동 업데이트)" if next_channel == "free" else "선배포 버전 (수동 확인)"
             res_payload: Dict[str, Any] = {
@@ -1880,6 +2135,8 @@ class Sims4ModUpdaterAPI:
             }
             if is_ww_channel_mode:
                 res_payload["ww_channel"] = next_channel
+            elif is_pep_channel_mode:
+                res_payload["pep_channel"] = next_channel
             else:
                 res_payload["rpo_channel"] = next_channel
             return res_payload
@@ -1947,18 +2204,38 @@ class Sims4ModUpdaterAPI:
                     addon_changed = False
             else:
                 variant_changed = not self._is_variant_installed(matched, unit_names_low)
+            is_manual_only = bool(
+                update_info.get("requires_browser")
+                or update_info.get("is_early_access")
+                or update_info.get("is_paid")
+                or entry.get("requiresBrowser")
+            )
             if (variant_changed or addon_changed) and entry.get("statusType") == "latest":
-                entry["statusType"] = "update"
-                entry["statusText"] = "옵션 변경"
-                entry["checked"] = True
-                entry["disabled"] = False
+                if is_manual_only:
+                    entry["statusType"] = "manual"
+                    entry["statusText"] = "수동 확인"
+                    entry["checked"] = False
+                    entry["disabled"] = True
+                else:
+                    entry["statusType"] = "update"
+                    entry["statusText"] = "옵션 변경"
+                    entry["checked"] = True
+                    entry["disabled"] = False
 
             entry_copy = dict(entry)
 
+        manual_suffix = (
+            " (수동 다운로드 페이지에서 [페이지 열기]로 직접 받아 주세요)"
+            if (
+                entry_copy.get("statusType") == "manual"
+                and is_manual_only
+            )
+            else ""
+        )
         return {
             "ok": True,
             "entry": entry_copy,
-            "message": f"[{entry_copy.get('name', mod_id)}] 설치 옵션 선택: {matched.get('label') or matched['file_name']}",
+            "message": f"[{entry_copy.get('name', mod_id)}] 설치 옵션 선택: {matched.get('label') or matched['file_name']}{manual_suffix}",
         }
 
     def update_single_mod(self, mod_id: str) -> Dict[str, Any]:
@@ -2010,7 +2287,16 @@ class Sims4ModUpdaterAPI:
                     self._emit_frontend_progress(
                         completed=idx,
                         total=total,
-                        log_message=f"[{entry['name']}] 유료 버전 선택 상태여서 자동 다운로드를 건너뛰었습니다.",
+                        log_message=f"[{entry['name']}] 선배포 버전 선택 상태여서 자동 다운로드를 건너뛰었습니다.",
+                        mode="update",
+                    )
+                    continue
+                if entry.get("optionModalMode") == "pep_channel" and self.config_manager.pep_channel == "paid":
+                    failed_names.append(f"{entry['name']}(수동확인)")
+                    self._emit_frontend_progress(
+                        completed=idx,
+                        total=total,
+                        log_message=f"[{entry['name']}] 선배포 버전 선택 상태여서 자동 다운로드를 건너뛰었습니다.",
                         mode="update",
                     )
                     continue
@@ -2107,6 +2393,7 @@ class Sims4ModUpdaterAPI:
                                             raw_latest,
                                             local_file_name=pin_target,
                                             asset_name=pin_asset_name,
+                                            remote_sha256=str(update_info.get("remote_sha256") or ""),
                                         )
                                     except Exception:
                                         pass
@@ -2490,7 +2777,7 @@ def create_app_window() -> None:
     api = Sims4ModUpdaterAPI(BASE_DIR)
 
     window = webview.create_window(
-        title="심즈4 모드 자동 업데이터 v0.1.6",
+        title="심즈4 모드 자동 업데이터 v0.1.7",
         url=str(ui_entry),
         js_api=api,
         width=760,

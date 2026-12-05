@@ -19,6 +19,7 @@ from src.utils import (
     download_file,
     extract_zip,
     find_superseded_mod_files,
+    get_cached_file_sha256,
     inspect_dangerous_extension,
     is_auxiliary_non_mod_archive,
     is_safe_subpath,
@@ -26,6 +27,7 @@ from src.utils import (
     is_whitelisted_mod_file,
     log_security_warning,
     normalize_mod_filename_key,
+    probe_remote_mod_hashes,
     safe_https_get,
     safe_remove,
     validate_https_url,
@@ -117,8 +119,9 @@ class ModUpdater:
         latest_ver: str = "",
         local_file_name: str = "",
         asset_name: str = "",
+        remote_sha256: str = "",
     ) -> None:
-        """검증 완료된 모드의 공식 배포 페이지 URL(HTTPS 전용)을 파일명 기준으로 mods_manifest.json에 자동 기록(Pinning)합니다."""
+        """검증 완료된 모드의 공식 배포 페이지 URL(HTTPS 전용)과 로컬/원격 SHA-256 해시를 mods_manifest.json에 자동 기록합니다."""
         if not page_url or not is_valid_https_url(page_url) or "google.com/search" in page_url:
             if page_url and page_url.strip().lower().startswith("http://"):
                 log_security_warning(f"일반 HTTP 배포 URL 고정(Pinning) 시도 차단: '{page_url}'")
@@ -128,11 +131,13 @@ class ModUpdater:
             t_name = (local_file_name or mod.get("name") or "").strip()
             f_name = (mod.get("folder_name") or mod.get("install_folder") or t_name).strip()
             clean_asset = (asset_name or "").strip()
+            clean_rem_sha = str(remote_sha256 or mod.get("remote_sha256") or "").strip().lower()
             if not t_name:
                 return
 
             local_size: Optional[int] = None
             local_mtime: Optional[int] = None
+            local_sha256 = ""
             cand_paths: List[str] = []
             for ip_str in (mod.get("installed_paths") or []):
                 if ip_str and Path(str(ip_str)).name.lower() == t_name.lower():
@@ -149,6 +154,7 @@ class ModUpdater:
                         st = cp.stat()
                         local_size = int(st.st_size)
                         local_mtime = int(st.st_mtime)
+                        local_sha256 = get_cached_file_sha256(cp)
                         break
                 except OSError:
                     continue
@@ -167,6 +173,10 @@ class ModUpdater:
                     if local_size is not None:
                         entry["local_file_size"] = local_size
                         entry["local_file_mtime"] = local_mtime
+                    if local_sha256:
+                        entry["local_file_sha256"] = local_sha256
+                    if clean_rem_sha:
+                        entry["remote_sha256"] = clean_rem_sha
                     updated = True
                     break
             if not updated:
@@ -183,6 +193,10 @@ class ModUpdater:
                 if local_size is not None:
                     new_entry["local_file_size"] = local_size
                     new_entry["local_file_mtime"] = local_mtime
+                if local_sha256:
+                    new_entry["local_file_sha256"] = local_sha256
+                if clean_rem_sha:
+                    new_entry["remote_sha256"] = clean_rem_sha
                 mods.append(new_entry)
             self.save_manifest(mods)
         except Exception:
@@ -202,7 +216,7 @@ class ModUpdater:
         api_url = f"https://api.github.com/repos/{repo_clean}/releases/latest"
         validate_https_url(api_url, allow_fragment=False, purpose="GitHub 원격 카탈로그 조회")
         headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Sims4ModAutoUpdater/0.1.6",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Sims4ModAutoUpdater/0.1.7",
             "Accept": "application/vnd.github.v3+json"
         }
         try:
@@ -224,6 +238,8 @@ class ModUpdater:
         # 다운로드할 asset (주로 zip 또는 package) — 반드시 HTTPS 다운로드 URL만 허용
         download_url = ""
         asset_name = ""
+        remote_sha256 = ""
+        remote_file_size = 0
         for asset in assets:
             name_lower = asset.get("name", "").lower()
             if name_lower.endswith(".zip") or name_lower.endswith(".package") or name_lower.endswith(".ts4script"):
@@ -232,6 +248,13 @@ class ModUpdater:
                     validate_https_url(cand_dl, allow_fragment=False, purpose="GitHub 릴리스 에셋 다운로드 URL")
                     download_url = cand_dl
                     asset_name = asset.get("name")
+                    raw_digest = str(asset.get("digest") or "").strip().lower()
+                    if raw_digest.startswith("sha256:"):
+                        remote_sha256 = raw_digest[7:].strip()
+                    try:
+                        remote_file_size = int(asset.get("size") or 0)
+                    except (TypeError, ValueError):
+                        remote_file_size = 0
                     break
 
         has_update = False
@@ -245,6 +268,8 @@ class ModUpdater:
             "has_update": has_update,
             "download_url": download_url,
             "asset_name": asset_name,
+            "remote_sha256": remote_sha256,
+            "remote_file_size": remote_file_size,
             "release_notes": data.get("body", ""),
         }
 
@@ -258,7 +283,7 @@ class ModUpdater:
         url = "https://deaderpool-mccc.com/downloads.html"
         validate_https_url(url, allow_fragment=False, purpose="MCCC 공식 카탈로그 조회")
         headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Sims4ModAutoUpdater/0.1.6"
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Sims4ModAutoUpdater/0.1.7"
         }
 
         try:
@@ -416,8 +441,8 @@ class ModUpdater:
 
     def check_barambyul_update(self, current_ver: str, target_name: str = "") -> Dict[str, Any]:
         """바람별 한글화 모드 최신 배포 정보를 실시간 조회합니다.
-        - 바람별 공식 한글화 모드(!WAMTIK-V97.9.package / 성씨-이름 !WAMTIK-V97.9-FF.package): 네이버 블로그 배포 포스트에서 직접 자동 다운로드 지원
-        - 광역후원자 선배포 버전(!WAMTIK-V98G10.package / !WAMTIK-V98G10-FF.package 등): Patreon/Postype 선배포 채널 수동 다운로드 안내
+        - 바람별 공식 한글화 모드(!WAMTIK-V98a.package / 성씨-이름 !WAMTIK-V98a-FF.package): 네이버 블로그 배포 포스트에서 직접 자동 다운로드 지원
+        - 광역후원자 선배포 버전(!WAMTIK-V99G0a.package / !WAMTIK-V99G0a-FF.package 등): Patreon/Postype 선배포 채널 수동 다운로드 안내
         """
         import re
         from src.finder import _cached_safe_https_get, check_known_catalog, inspect_remote_mod_page
@@ -437,7 +462,7 @@ class ModUpdater:
                 remote_info = inspect_remote_mod_page(direct_post_url, target_mod_name=target_name)
                 if remote_info and remote_info.get("status") == "free_direct" and remote_info.get("download_url"):
                     detected_fn = remote_info.get("file_name") or target_name
-                    rem_ver_raw = str(remote_info.get("version") or cat_match.get("version") or "97.9").lstrip("vV")
+                    rem_ver_raw = str(remote_info.get("version") or cat_match.get("version") or "98a").lstrip("vV")
                     if re.match(r"^20\d{2}\.\d{2}\.\d{2}$", rem_ver_raw):
                         latest_ver_str = rem_ver_raw
                     else:
@@ -559,14 +584,14 @@ class ModUpdater:
                 "requires_browser": True,
             }
 
-        latest_version = "V98G10"
+        latest_version = "V99G0a"
         post_link = f"{postype_url}/post/7214790"
 
         # 포스타입에서 실시간 최신 광역/선배포 버전 검색
         try:
             r = _cached_safe_https_get(postype_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=(8, 10))
             if r.status_code == 200:
-                m = re.search(r"통합한글화모음\s*(V\d+G\d+)", r.text)
+                m = re.search(r"통합한글화모음\s*(V\d+G\d+[a-z]?)", r.text, flags=re.IGNORECASE)
                 if m:
                     latest_version = m.group(1)
                 # 해당 포스트 링크 추출
@@ -578,7 +603,7 @@ class ModUpdater:
         except Exception:
             pass
 
-        has_update = (latest_version != current_ver)
+        has_update = (latest_version.upper() != current_ver.strip().upper()) if current_ver else True
 
         return {
             "latest_version": latest_version,
@@ -735,6 +760,7 @@ class ModUpdater:
             catalog_optional_addons: List[Dict[str, Any]] = []
             rpo_channel = str(mod.get("rpo_channel") or "").strip().lower()
             ww_channel = str(mod.get("ww_channel") or "").strip().lower()
+            pep_channel = str(mod.get("pep_channel") or "").strip().lower()
             is_unreleased_catalog = bool(
                 re.search(r"sulsul[\s_-]*ai", f"{target_name} {folder_name}", flags=re.IGNORECASE)
             )
@@ -751,6 +777,7 @@ class ModUpdater:
                         folder_name=folder_name,
                         rpo_channel=rpo_channel or None,
                         ww_channel=ww_channel or None,
+                        pep_channel=pep_channel or None,
                     )
                     cand_primary = (finder_res.get("primary_url") or "").strip()
                     if cand_primary and not is_valid_https_url(cand_primary):
@@ -779,6 +806,8 @@ class ModUpdater:
                         or finder_diagnostics.get("tokenized_creator")
                         or ""
                     )
+                    if str(matched_creator).strip().lower() == "tmex":
+                        matched_creator = "TwistedMexi"
                     if finder_res.get("is_verified_source"):
                         is_verified_source = True
                     if extracted_meta.get("binary_version"):
@@ -995,9 +1024,9 @@ class ModUpdater:
                 folder_low = (folder_name or "").strip().lower()
                 t_name_low = (target_name or "").strip().lower()
                 if "byok" in t_name_low:
-                    return rem_ver or "v2.6.1 (핫픽스)"
+                    return rem_ver or "v2.7.0 (핫픽스)"
                 if ("ai chat" in folder_low or "aichat" in folder_low or "sims4_ai_chat" in t_name_low or "sims 4 ai chat" in t_name_low) and "byok" not in t_name_low:
-                    return rem_ver or "v2.6.1"
+                    return rem_ver or "v2.7.0"
                 if "volleyball" in folder_low or "volleyball" in (target_name or "").lower():
                     return "v0.2.4"
                 if "twister" in folder_low or "twister" in (target_name or "").lower():
@@ -1043,13 +1072,45 @@ class ModUpdater:
                 if "atrois" in t_name_low or "atrois" in folder_low or "a-trois" in t_name_low or "a-trois" in folder_low:
                     return rem_ver or "2026.08.06"
                 if "awsome" in t_name_low or "awsome" in folder_low:
-                    return rem_ver or "2026.11.22"
+                    return rem_ver or "2026.12.01"
                 if "ayone" in t_name_low or "ayone" in folder_low:
                     return rem_ver or "2025.01.11"
                 if "azmodan22" in t_name_low or "azmodan22" in folder_low:
                     return "2025.02.05"
                 if "404dyma" in t_name_low or "404dyma" in folder_low:
                     return rem_ver or "v1.0.0"
+                if "baiqing" in t_name_low or "baiqing" in folder_low:
+                    return rem_ver or "2026.05.20"
+                if "batyastudio" in t_name_low or "batyastudio" in folder_low:
+                    return rem_ver or "2017.08.07"
+                if "beebavel" in t_name_low or "beebavel" in folder_low:
+                    return rem_ver or "2026.01.22"
+                if (
+                    "beyond juicy" in t_name_low
+                    or "beyondjuicy" in t_name_low
+                    or "simdisticexe" in t_name_low
+                    or "beyond juicy" in folder_low
+                    or "beyondjuicy" in folder_low
+                    or "simdisticexe" in folder_low
+                ):
+                    return rem_ver or "v1.0.2"
+                if "bigbadbunny" in t_name_low or "bigbadbunny" in folder_low:
+                    return rem_ver or "v1.5.8"
+                if (
+                    "biggieanimations" in t_name_low
+                    or "biggieanimations" in folder_low
+                    or "ww_biggie" in t_name_low
+                    or "biggie_ww" in t_name_low
+                    or "biggie_anim" in t_name_low
+                    or "ww animation - biggie" in t_name_low
+                ):
+                    return rem_ver or "v0.9"
+                if "bioaddict" in t_name_low or "bioaddict" in folder_low:
+                    return rem_ver or "v3.0"
+                if "bobahloo" in t_name_low or "bobahloo" in folder_low:
+                    return rem_ver or "v1.4.6"
+                if "bungholio" in t_name_low or "bungholio" in folder_low:
+                    return rem_ver or "v1.0.2"
                 if rpo_channel == "free" and rem_ver:
                     return rem_ver
                 ref_loc_ver = loc_ver or meta_ver
@@ -1143,6 +1204,10 @@ class ModUpdater:
                     and str(detected_fn).lower().endswith((".package", ".ts4script"))
                 )
                 remote_file_size = int(remote_info.get("remote_file_size") or 0)
+                remote_sha256 = str(remote_info.get("remote_sha256") or "").strip().lower()
+                local_sha256 = ""
+                sha256_verified_latest = False
+                local_fsize = 0
                 if (
                     remote_file_size > 0
                     and str(detected_fn).lower().endswith((".ts4script", ".package"))
@@ -1162,6 +1227,69 @@ class ModUpdater:
                                 chosen_ver = f"v{base_ch} (핫픽스)"
                     except OSError:
                         pass
+
+                # 로컬 파일 SHA-256과 원격 배포 파일(또는 ZIP 내부 파일) SHA-256 우선 비교
+                if file_path and not is_multi_pkg_bundle:
+                    try:
+                        loc_p = Path(str(file_path))
+                        if loc_p.exists() and loc_p.is_file():
+                            local_fsize = loc_p.stat().st_size
+                            local_sha256 = get_cached_file_sha256(loc_p)
+                            if local_sha256 and remote_sha256 and local_sha256 == remote_sha256:
+                                sha256_verified_latest = True
+                            elif local_sha256 and not remote_sha256:
+                                bin_norm = str(extracted_meta.get("binary_version") or "").strip().lstrip("vV").lower()
+                                eff_cur = (bin_norm or local_fn_ver or str(current_ver or "")).strip().lstrip("vV").lower()
+                                ch_cmp = str(chosen_ver or "").strip().lstrip("vV").lower()
+                                same_ver_tokens = bool(eff_cur and ch_cmp and eff_cur == ch_cmp)
+                                size_matches_remote = bool(remote_file_size > 0 and local_fsize == remote_file_size)
+                                needs_hash_probe = (
+                                    not local_fn_ver
+                                    or not same_ver_tokens
+                                    or size_matches_remote
+                                )
+                                if needs_hash_probe:
+                                    probe_res = probe_remote_mod_hashes(
+                                        remote_info["download_url"],
+                                        page_url=final_page_u,
+                                        target_mod_name=mod.get("name") or detected_fn,
+                                        expected_file_name=loc_p.name,
+                                    )
+                                    if probe_res.get("status") == "ok":
+                                        m_hashes = probe_res.get("member_hashes") or {}
+                                        probe_sha = str(probe_res.get("file_sha256") or "").strip().lower()
+                                        unit_files_list = [
+                                            Path(str(uf))
+                                            for uf in (mod.get("unit_files") or [])
+                                            if uf and Path(str(uf)).exists() and Path(str(uf)).is_file()
+                                        ]
+                                        if len(unit_files_list) > 1 and m_hashes:
+                                            all_unit_matched = True
+                                            for uf_p in unit_files_list:
+                                                u_sha = get_cached_file_sha256(uf_p)
+                                                exp_sha = m_hashes.get(uf_p.name.lower()) or m_hashes.get(normalize_mod_filename_key(uf_p.name))
+                                                if not u_sha or not exp_sha or u_sha != exp_sha:
+                                                    all_unit_matched = False
+                                                    break
+                                            if all_unit_matched:
+                                                sha256_verified_latest = True
+                                                remote_sha256 = local_sha256
+                                        else:
+                                            cand_remote_sha = (
+                                                m_hashes.get(loc_p.name.lower())
+                                                or m_hashes.get(normalize_mod_filename_key(loc_p.name))
+                                                or probe_sha
+                                            )
+                                            if cand_remote_sha:
+                                                remote_sha256 = str(cand_remote_sha).strip().lower()
+                                                if local_sha256 == remote_sha256:
+                                                    sha256_verified_latest = True
+                                        if not remote_file_size and int(probe_res.get("file_size") or 0) > 0:
+                                            remote_file_size = int(probe_res["file_size"])
+                    except OSError:
+                        pass
+
+                effective_has_update = False if sha256_verified_latest else has_ver_found
                 detected_ver_label = _format_latest_version_label(chosen_ver, label_page_u, is_direct=True)
                 v_badge = f" | 검증: {verification_note}" if verification_note else ""
                 bundle_filenames = [fn for fn, _ in raw_pkg_files] if is_multi_pkg_bundle else []
@@ -1172,8 +1300,11 @@ class ModUpdater:
                 )
                 return {
                     "latest_version": detected_ver_label,
-                    "has_update": has_ver_found,
-                    "status_label": status_label,
+                    "has_update": effective_has_update,
+                    "sha256_verified_latest": sha256_verified_latest,
+                    "local_sha256": local_sha256,
+                    "remote_sha256": remote_sha256,
+                    "status_label": "✅ 최신버전 (해시 일치)" if sha256_verified_latest else status_label,
                     "direct_file_detected": True,
                     "requires_browser": False,
                     "is_early_access": False,
@@ -1196,7 +1327,11 @@ class ModUpdater:
                     "matched_creator": matched_creator or creator,
                     "finder_diagnostics": finder_diagnostics,
                     "verification_note": verification_note or "정상 확인됨",
-                    "release_notes": f"모드 파일 자동 감지됨 ({display_detected_fn}){v_badge}",
+                    "release_notes": (
+                        f"로컬 파일 SHA-256 해시가 원격 최신 파일({display_detected_fn})과 100% 일치합니다."
+                        if sha256_verified_latest
+                        else f"모드 파일 자동 감지됨 ({display_detected_fn}){v_badge}"
+                    ),
                     "mod_name": mod["name"],
                     "current_version": current_ver,
                 }
@@ -1447,6 +1582,65 @@ class ModUpdater:
             mod["selected_file"].get("full_path") if isinstance(mod.get("selected_file"), dict) else None
         )
         selected_file_path = Path(file_path_str) if file_path_str else None
+
+        # 0. 원격 파일의 SHA-256 해시가 이미 로컬 설치 파일과 100% 일치하면 불필요한 백업·재다운로드를 즉시 건너뜀
+        known_unit_files = [Path(p) for p in (mod.get("unit_files") or []) if p and Path(p).exists()]
+        rem_sha_pre = str(update_info.get("remote_sha256") or "").strip().lower()
+        sha_already_verified = bool(update_info.get("sha256_verified_latest"))
+        raw_asset_pre = str(update_info.get("asset_name") or "").strip()
+        asset_leaf_pre = Path(raw_asset_pre.replace("\\", "/")).name if raw_asset_pre else ""
+        is_single_file_mod = (
+            len(known_unit_files) <= 1
+            and not bool(update_info.get("is_multi_file_bundle"))
+            and not bool(update_info.get("requires_option_modal"))
+            and not bool(update_info.get("selected_addons"))
+            and not is_multi_file_select_mode
+            and (overwrite_mode != "all" or len(update_info.get("all_remote_files") or []) <= 1)
+        )
+        same_or_archive_asset = (
+            not asset_leaf_pre
+            or asset_leaf_pre.lower().endswith(".zip")
+            or (
+                selected_file_path is not None
+                and (
+                    selected_file_path.name.lower() == asset_leaf_pre.lower()
+                    or normalize_mod_filename_key(selected_file_path.name) == normalize_mod_filename_key(asset_leaf_pre)
+                )
+            )
+        )
+        if (
+            not update_info.get("force_update")
+            and is_single_file_mod
+            and same_or_archive_asset
+            and selected_file_path is not None
+            and selected_file_path.exists()
+            and selected_file_path.is_file()
+        ):
+            local_sha_pre = get_cached_file_sha256(selected_file_path)
+            if local_sha_pre and (
+                sha_already_verified or (rem_sha_pre and local_sha_pre == rem_sha_pre)
+            ):
+                _notify("verify", f"동일 파일 확인됨 ({selected_file_path.name}) — 재다운로드 건너뜀")
+                mod["installed_paths"] = [str(selected_file_path)]
+                raw_pin_ver = str(update_info.get("latest_version") or mod.get("current_version") or "").strip()
+                if raw_pin_ver:
+                    mod["current_version"] = raw_pin_ver
+                verified_page = (
+                    update_info.get("page_url")
+                    or mod.get("homepage")
+                    or download_url
+                    or ""
+                ).strip()
+                if verified_page:
+                    self.pin_verified_url(
+                        mod,
+                        verified_page,
+                        mod.get("current_version") or "",
+                        local_file_name=selected_file_path.name,
+                        asset_name=asset_leaf_pre,
+                        remote_sha256=rem_sha_pre or local_sha_pre,
+                    )
+                return [selected_file_path.name]
 
         if selected_file_path and selected_file_path.exists():
             target_dir = selected_file_path.parent
@@ -1831,8 +2025,27 @@ class ModUpdater:
                     safe_remove(downloaded_file)
                     raise ZipSlipSecurityError(f"[보안 차단] 설치 대상 경로('{dest}')가 Mods 폴더 범위를 벗어납니다.")
 
-                # 새 버전 파일 배치 전 기존 구버전/동일 카탈로그 파일을 먼저 백업 및 안전 제거
+                dl_single_sha = get_cached_file_sha256(downloaded_file)
+                if dl_single_sha and not update_info.get("remote_sha256"):
+                    update_info["remote_sha256"] = dl_single_sha
+                dest_single_sha = (
+                    get_cached_file_sha256(dest)
+                    if (dest.exists() and dest.is_file() and not dest.is_symlink())
+                    else ""
+                )
+                is_same_single_sha = bool(dl_single_sha and dest_single_sha and dl_single_sha == dest_single_sha)
+                try:
+                    dest_res = dest.resolve()
+                except OSError:
+                    dest_res = dest
+
+                # 새 버전 파일 배치 전 기존 구버전/동일 카탈로그 파일을 먼저 백업 및 안전 제거 (동일 해시 보존 대상은 제외)
                 for old_p in superseded_single:
+                    try:
+                        if is_same_single_sha and old_p.resolve() == dest_res:
+                            continue
+                    except OSError:
+                        pass
                     _backup_if_exists(old_p)
                     safe_remove(old_p)
                 if (
@@ -1840,7 +2053,7 @@ class ModUpdater:
                     and selected_file_path
                     and selected_file_path.exists()
                     and selected_file_path.suffix.lower() == downloaded_file.suffix.lower()
-                    and selected_file_path.resolve() != dest.resolve()
+                    and selected_file_path.resolve() != dest_res
                     and _can_supersede_renamed_mod_file(
                         selected_file_path.name,
                         downloaded_file.name,
@@ -1850,10 +2063,14 @@ class ModUpdater:
                 ):
                     _backup_if_exists(selected_file_path)
                     safe_remove(selected_file_path)
-                _backup_if_exists(dest)
-                safe_remove(dest)
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(downloaded_file), str(dest))
+
+                if is_same_single_sha:
+                    safe_remove(downloaded_file)
+                else:
+                    _backup_if_exists(dest)
+                    safe_remove(dest)
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.move(str(downloaded_file), str(dest))
                 installed_paths.append(dest)
                 installed_names.append(dest.name)
                 mod["file_path"] = str(dest)
@@ -1863,7 +2080,25 @@ class ModUpdater:
 
             # 4. 'all'(다 같이 덮어쓰기) 모드이거나 다중 패키지/스크립트 세트(예: Volleyball Mod 5개 파일)인 경우, 동일 배포 페이지의 구성 파일을 모두 다운로드 및 덮어쓰기
             is_multi_bundle = bool(update_info.get("is_multi_file_bundle"))
-            if overwrite_mode == "all" or is_multi_bundle:
+            step4_optional_addons = update_info.get("optional_addons") or []
+            step4_has_selected_addons = (
+                bool(step4_optional_addons)
+                and ("selected_addons" in update_info)
+                and (update_info.get("selected_addons") is not None)
+                and not is_multi_file_select_mode
+            )
+            step4_all_opt_low = {
+                str(oa.get("file_name") or "").strip().lower()
+                for oa in step4_optional_addons
+                if isinstance(oa, dict) and oa.get("file_name")
+            }
+            step4_chosen_opt_low = {
+                str(x).strip().lower()
+                for x in (update_info.get("selected_addons") or [])
+                if str(x).strip()
+            }
+            step4_unselected_opt_low = step4_all_opt_low - step4_chosen_opt_low
+            if overwrite_mode == "all" or is_multi_bundle or step4_has_selected_addons:
                 from src.utils import _is_variant_or_edition_protected_file, _lookup_catalog_id_safe
                 all_remote_files = update_info.get("all_remote_files") or []
                 seen_remote_urls = {download_url}
@@ -1885,6 +2120,8 @@ class ModUpdater:
                     clean_rem_fn = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", safe_rem_base).strip(" .")
                     if not clean_rem_fn or clean_rem_fn in installed_names:
                         continue
+                    if step4_has_selected_addons and clean_rem_fn.lower() in step4_unselected_opt_low:
+                        continue
                     if is_auxiliary_non_mod_archive(clean_rem_fn, target_mod_name=mod.get("name") or ""):
                         continue
                     bad_rem_ext = inspect_dangerous_extension(clean_rem_fn)
@@ -1902,12 +2139,17 @@ class ModUpdater:
                         clean_rem_fn.lower() in existing_names_map
                         or (bool(rem_norm_key) and rem_norm_key in existing_norm_map)
                     )
-                    if rem_ext in ALLOWED_MOD_WHITELIST_EXTENSIONS and (is_multi_bundle or has_existing_match):
+                    if rem_ext in ALLOWED_MOD_WHITELIST_EXTENSIONS and (
+                        is_multi_bundle
+                        or has_existing_match
+                        or (step4_has_selected_addons and clean_rem_fn.lower() in step4_chosen_opt_low)
+                    ):
                         # 동일 포스트에 남아 있는 구버전 첨부파일 중복 다운로드 차단
                         if rem_norm_key and rem_norm_key in installed_norm_keys_so_far:
                             continue
                         if (
                             not is_multi_bundle
+                            and not (step4_has_selected_addons and clean_rem_fn.lower() in step4_chosen_opt_low)
                             and expected_catalog_id
                             and (expected_catalog_id, rem_ext) in installed_cat_ext_core
                             and not _is_variant_or_edition_protected_file(clean_rem_fn)
@@ -2023,6 +2265,12 @@ class ModUpdater:
                             pass
                         finally:
                             safe_remove(sub_extract_dir)
+
+                if step4_has_selected_addons and step4_unselected_opt_low and target_dir.exists():
+                    for rem_opt in list(target_dir.iterdir()):
+                        if rem_opt.is_file() and rem_opt.name.lower() in step4_unselected_opt_low:
+                            _backup_if_exists(rem_opt)
+                            safe_remove(rem_opt)
 
             # 4-0. 상호 배타적 단일 옵션 파일 교체 시 기존 타 옵션 파일 백업 후 정리
             installed_low_names = {ip.name.lower() for ip in installed_paths if ip.exists()}
@@ -2468,6 +2716,7 @@ class ModUpdater:
             if not names_to_pin and original_local_name:
                 names_to_pin.append(original_local_name)
             pin_asset_name = str(update_info.get("asset_name") or "").strip()
+            pin_rem_sha = str(update_info.get("remote_sha256") or "").strip().lower()
             for pin_fn in names_to_pin:
                 self.pin_verified_url(
                     mod,
@@ -2475,6 +2724,7 @@ class ModUpdater:
                     mod["current_version"],
                     local_file_name=pin_fn,
                     asset_name=pin_asset_name,
+                    remote_sha256=pin_rem_sha,
                 )
 
         return installed_names

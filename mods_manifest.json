@@ -309,7 +309,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD",
             "pinned_page_url": "https://www.patreon.com/ilkavelle/posts/letter-to-father-118562777",
-            "current_version": "Patreon (2025.01.23)"
+            "current_version": "2025.01.23",
+            "installed_asset_name": "ilkavelle_LetterToFatherWinter.zip",
+            "local_file_size": 217429,
+            "local_file_mtime": 1737626218,
+            "local_file_sha256": "636368639775092312ca56667883dbac7f1d14a6a09dab09a5ff46fba865d3d4",
+            "remote_sha256": "636368639775092312ca56667883dbac7f1d14a6a09dab09a5ff46fba865d3d4"
         },
         {
             "name": "simkatu_extended_phone_calls.package",
@@ -317,15 +322,25 @@
             "source_type": "generic_web",
             "install_folder": "MOD",
             "pinned_page_url": "https://www.patreon.com/simkatu/posts/extended-phone-117285790",
-            "current_version": "Patreon (2026.07.03)"
+            "current_version": "2026.07.03",
+            "installed_asset_name": "simkatu_extended_phone_calls.package",
+            "local_file_size": 752616,
+            "local_file_mtime": 1794979984,
+            "local_file_sha256": "50221414d55cc1ee16befe532fabbf4c4712c6f06fb342b5ed79bb0e67f68ec2",
+            "remote_sha256": "50221414d55cc1ee16befe532fabbf4c4712c6f06fb342b5ed79bb0e67f68ec2"
         },
         {
             "name": "SimplyAnjuta_NoMakeUpNoAcc_OnRandomizedSims.package",
             "local_file": "SimplyAnjuta_NoMakeUpNoAcc_OnRandomizedSims.package",
             "source_type": "generic_web",
             "install_folder": "MOD",
-            "pinned_page_url": "https://www.tumblr.com/simplyanjuta/669037700728373248/cas-mod-no-make-up-no-accessories-on",
-            "current_version": "Tumblr (2026.05.13)"
+            "pinned_page_url": "https://www.curseforge.com/sims4/mods/no-make-up-no-accessories-on-randomized-sims",
+            "current_version": "2026.05.13",
+            "installed_asset_name": "SimplyAnjuta_NoMakeUpNoAcc_OnRandomizedSims.zip",
+            "local_file_size": 6846,
+            "local_file_mtime": 1794979988,
+            "local_file_sha256": "898ed00a7999fe73e49f4bab499ef5c9239d0e95e168bcba5b47bd0843568e8e",
+            "remote_sha256": "898ed00a7999fe73e49f4bab499ef5c9239d0e95e168bcba5b47bd0843568e8e"
         },
         {
             "name": "TURBODRIVER_SimulationTimelineUnclogger.ts4script",
@@ -333,7 +348,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/simulation-unclogger",
-            "current_version": "CurseForge (2022.09.10)"
+            "current_version": "2022.09.10",
+            "installed_asset_name": "SimulationTimelineUnclogger.zip",
+            "local_file_size": 1416,
+            "local_file_mtime": 1794979992,
+            "local_file_sha256": "fef19a2b461b1e644f10305c16f12c55a183d8cbe55fe92e1e4bf669af2a9305",
+            "remote_sha256": "fef19a2b461b1e644f10305c16f12c55a183d8cbe55fe92e1e4bf669af2a9305"
         },
         {
             "name": "LittleMsSam_BetterButler.package",
@@ -341,7 +361,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD\\LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-butler-and-hire-more-butler",
-            "current_version": "CurseForge (2026.02.04)"
+            "current_version": "2026.02.04",
+            "installed_asset_name": "LittleMsSam_BetterButler.zip",
+            "local_file_size": 9487,
+            "local_file_mtime": 1794979996,
+            "local_file_sha256": "1cedff4dea52a87a50e123b47358f51b12b17afeaed68351b6c607de40d24c2c",
+            "remote_sha256": "1cedff4dea52a87a50e123b47358f51b12b17afeaed68351b6c607de40d24c2c"
         },
         {
             "name": "LittleMsSam_BetterButler_CannotDie.package",
@@ -349,7 +374,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD\\LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-butler-and-hire-more-butler",
-            "current_version": "CurseForge (2026.02.04)"
+            "current_version": "2026.02.04",
+            "installed_asset_name": "LittleMsSam_BetterButler.zip",
+            "local_file_size": 949,
+            "local_file_mtime": 1794979996,
+            "local_file_sha256": "bfd77862359f23a6849fea934844187f34e3b432c9acbe6e61a0d7e1c108beae",
+            "remote_sha256": "1cedff4dea52a87a50e123b47358f51b12b17afeaed68351b6c607de40d24c2c"
         },
         {
             "name": "LittleMsSam_BetterButler_CostFix.package",
@@ -357,7 +387,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD\\LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-butler-and-hire-more-butler",
-            "current_version": "CurseForge (2026.02.04)"
+            "current_version": "2026.02.04",
+            "installed_asset_name": "LittleMsSam_BetterButler.zip",
+            "local_file_size": 2318,
+            "local_file_mtime": 1794979996,
+            "local_file_sha256": "a75fa8d6aac542195ad7a1ad26d04a60678f085e1b4ad24c9f66c65782b2f8b2",
+            "remote_sha256": "1cedff4dea52a87a50e123b47358f51b12b17afeaed68351b6c607de40d24c2c"
         },
         {
             "name": "LittleMsSam_BetterButler_GoToSleep.package",
@@ -365,7 +400,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD\\LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-butler-and-hire-more-butler",
-            "current_version": "CurseForge (2026.02.04)"
+            "current_version": "2026.02.04",
+            "installed_asset_name": "LittleMsSam_BetterButler.zip",
+            "local_file_size": 7560,
+            "local_file_mtime": 1794979996,
+            "local_file_sha256": "e86663d22fdb88dc11d0243c84b7d8ed40b500be6b3fc32cccc06112fa842d03",
+            "remote_sha256": "1cedff4dea52a87a50e123b47358f51b12b17afeaed68351b6c607de40d24c2c"
         },
         {
             "name": "LittleMsSam_BetterButler_HireMoreButlers.package",
@@ -373,7 +413,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD\\LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-butler-and-hire-more-butler",
-            "current_version": "CurseForge (2026.02.04)"
+            "current_version": "2026.02.04",
+            "installed_asset_name": "LittleMsSam_BetterButler.zip",
+            "local_file_size": 81612,
+            "local_file_mtime": 1794979996,
+            "local_file_sha256": "c6a4c778cbc69bd4e5474eaa6863029b5999f66c47701e14b9ad61a1f3e1cdd2",
+            "remote_sha256": "1cedff4dea52a87a50e123b47358f51b12b17afeaed68351b6c607de40d24c2c"
         },
         {
             "name": "LittleMsSam_BetterButler_LockedStats_Bladder.package",
@@ -381,7 +426,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD\\LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-butler-and-hire-more-butler",
-            "current_version": "CurseForge (2026.02.04)"
+            "current_version": "2026.02.04",
+            "installed_asset_name": "LittleMsSam_BetterButler.zip",
+            "local_file_size": 2079,
+            "local_file_mtime": 1794979996,
+            "local_file_sha256": "908fcd6bb7975e7de9825b9c58a9e3ac420ed8ea28a06cc99337fef1af3c0951",
+            "remote_sha256": "1cedff4dea52a87a50e123b47358f51b12b17afeaed68351b6c607de40d24c2c"
         },
         {
             "name": "LittleMsSam_BetterButler_LockedStats_Energy.package",
@@ -389,7 +439,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD\\LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-butler-and-hire-more-butler",
-            "current_version": "CurseForge (2026.02.04)"
+            "current_version": "2026.02.04",
+            "installed_asset_name": "LittleMsSam_BetterButler.zip",
+            "local_file_size": 2110,
+            "local_file_mtime": 1794979996,
+            "local_file_sha256": "2a946660722739a00e12c9f8a6da8d7505f82da135ff471086573393b6efe80a",
+            "remote_sha256": "1cedff4dea52a87a50e123b47358f51b12b17afeaed68351b6c607de40d24c2c"
         },
         {
             "name": "LittleMsSam_BetterButler_LockedStats_Fun.package",
@@ -397,7 +452,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD\\LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-butler-and-hire-more-butler",
-            "current_version": "CurseForge (2026.02.04)"
+            "current_version": "2026.02.04",
+            "installed_asset_name": "LittleMsSam_BetterButler.zip",
+            "local_file_size": 2073,
+            "local_file_mtime": 1794979996,
+            "local_file_sha256": "5b49cac990e0ca9a89f65ac3aee9fbbaf2485b828b0e1a8dee7cfe846b0bca8e",
+            "remote_sha256": "1cedff4dea52a87a50e123b47358f51b12b17afeaed68351b6c607de40d24c2c"
         },
         {
             "name": "LittleMsSam_BetterButler_LockedStats_Hunger.package",
@@ -405,7 +465,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD\\LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-butler-and-hire-more-butler",
-            "current_version": "CurseForge (2026.02.04)"
+            "current_version": "2026.02.04",
+            "installed_asset_name": "LittleMsSam_BetterButler.zip",
+            "local_file_size": 2148,
+            "local_file_mtime": 1794979996,
+            "local_file_sha256": "64d9436c72073092f5beaf84a005baac9909f2e2ad8fcac7ba5fb6b7e6f0449d",
+            "remote_sha256": "1cedff4dea52a87a50e123b47358f51b12b17afeaed68351b6c607de40d24c2c"
         },
         {
             "name": "LittleMsSam_BetterButler_LockedStats_Hygiene.package",
@@ -413,7 +478,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD\\LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-butler-and-hire-more-butler",
-            "current_version": "CurseForge (2026.02.04)"
+            "current_version": "2026.02.04",
+            "installed_asset_name": "LittleMsSam_BetterButler.zip",
+            "local_file_size": 2086,
+            "local_file_mtime": 1794979996,
+            "local_file_sha256": "f9f73761d1c5789fce9b5e31b3386eaa6b2ed33fd3946a96adf771711971f404",
+            "remote_sha256": "1cedff4dea52a87a50e123b47358f51b12b17afeaed68351b6c607de40d24c2c"
         },
         {
             "name": "LittleMsSam_BetterButler_LockedStats_Social.package",
@@ -421,7 +491,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD\\LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-butler-and-hire-more-butler",
-            "current_version": "CurseForge (2026.02.04)"
+            "current_version": "2026.02.04",
+            "installed_asset_name": "LittleMsSam_BetterButler.zip",
+            "local_file_size": 2081,
+            "local_file_mtime": 1794979996,
+            "local_file_sha256": "f4654b8ddce1cae8d97878d59dc4cb4afa607010069dd779acdc7717c6a48e40",
+            "remote_sha256": "1cedff4dea52a87a50e123b47358f51b12b17afeaed68351b6c607de40d24c2c"
         },
         {
             "name": "LittleMsSam_BetterButler_NoAutoCooking.package",
@@ -429,7 +504,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD\\LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-butler-and-hire-more-butler",
-            "current_version": "CurseForge (2026.02.04)"
+            "current_version": "2026.02.04",
+            "installed_asset_name": "LittleMsSam_BetterButler.zip",
+            "local_file_size": 3721,
+            "local_file_mtime": 1794979996,
+            "local_file_sha256": "86420d83f34842f9282f92e18adb894403beec71460a78bc20bfaf7a53c6a625",
+            "remote_sha256": "1cedff4dea52a87a50e123b47358f51b12b17afeaed68351b6c607de40d24c2c"
         },
         {
             "name": "LittleMsSam_BetterButler_NoAutoPutAway.package",
@@ -437,7 +517,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD\\LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-butler-and-hire-more-butler",
-            "current_version": "CurseForge (2026.02.04)"
+            "current_version": "2026.02.04",
+            "installed_asset_name": "LittleMsSam_BetterButler.zip",
+            "local_file_size": 2514,
+            "local_file_mtime": 1794979996,
+            "local_file_sha256": "43b223d3e6d560f060389c1a199b85f7e3a39cfc62d6ac4fd13f4c2f98a3bc2f",
+            "remote_sha256": "1cedff4dea52a87a50e123b47358f51b12b17afeaed68351b6c607de40d24c2c"
         },
         {
             "name": "LittleMsSam_BetterButler_NoGardening.package",
@@ -445,7 +530,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD\\LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-butler-and-hire-more-butler",
-            "current_version": "CurseForge (2026.02.04)"
+            "current_version": "2026.02.04",
+            "installed_asset_name": "LittleMsSam_BetterButler.zip",
+            "local_file_size": 4546,
+            "local_file_mtime": 1794979996,
+            "local_file_sha256": "d0edd67c3752cc6eb87a56d904a5c9018bdfe7973d3d6c0042af04d3691a5446",
+            "remote_sha256": "1cedff4dea52a87a50e123b47358f51b12b17afeaed68351b6c607de40d24c2c"
         },
         {
             "name": "LittleMsSam_FoodDelivery.package",
@@ -453,7 +543,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD\\LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/food-delivery-service",
-            "current_version": "CurseForge (2026.05.08)"
+            "current_version": "2026.05.08",
+            "installed_asset_name": "LittleMsSam_FoodDelivery.zip",
+            "local_file_size": 41775,
+            "local_file_mtime": 1794980000,
+            "local_file_sha256": "41b7ffc0afafa755e379834ad2481469ce30294d7abc98fc971e555af0ebf070",
+            "remote_sha256": "41b7ffc0afafa755e379834ad2481469ce30294d7abc98fc971e555af0ebf070"
         },
         {
             "name": "LittleMsSam_FoodDelivery_Addon_HigherPricesBasedOnHouseholdFunds.package",
@@ -461,7 +556,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD\\LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/food-delivery-service",
-            "current_version": "CurseForge (2026.05.08)"
+            "current_version": "2026.05.08",
+            "installed_asset_name": "LittleMsSam_FoodDelivery.zip",
+            "local_file_size": 7296,
+            "local_file_mtime": 1794980000,
+            "local_file_sha256": "04946796655e13ca9ddfffcdc65b0b6b418ae723b2fca72a5c803ef988fdfb44",
+            "remote_sha256": "41b7ffc0afafa755e379834ad2481469ce30294d7abc98fc971e555af0ebf070"
         },
         {
             "name": "LittleMsSam_RSM_BG_WakeUpOverhaul.package",
@@ -469,7 +569,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD\\LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/rsm-wake-up-animation-overhaul",
-            "current_version": "CurseForge (2025.07.08)"
+            "current_version": "2025.07.08",
+            "installed_asset_name": "LittleMsSam_RSM_BG_WakeUpOverhaul.zip",
+            "local_file_size": 3938,
+            "local_file_mtime": 1794980004,
+            "local_file_sha256": "9d864ed9d5d8614bba77820052178f042e6f902d97364d0c3b26214aa8074732",
+            "remote_sha256": "9d864ed9d5d8614bba77820052178f042e6f902d97364d0c3b26214aa8074732"
         },
         {
             "name": "Lumpinou_FirstImpressions_WithTimeDecay_3days_(Required).package",
@@ -477,7 +582,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD\\Lumpinou",
             "pinned_page_url": "https://www.patreon.com/lumpinou/posts/mod-first-sims-4-44832679",
-            "current_version": "Patreon (v1)"
+            "current_version": "2024.09.17",
+            "installed_asset_name": "Lumpinou_FirstImpressions_v1_WithTimeDecay_3days.zip",
+            "local_file_size": 237570,
+            "local_file_mtime": 1795081916,
+            "local_file_sha256": "2e21835f35eca402e02ec6152a6634bb3b6abbffb933d7509824acaf0fa05967",
+            "remote_sha256": "2e21835f35eca402e02ec6152a6634bb3b6abbffb933d7509824acaf0fa05967"
         },
         {
             "name": "[UTOPYA] Ride Together_Mod a0.5.package",
@@ -493,7 +603,11 @@
             "source_type": "generic_web",
             "install_folder": "MOD LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-nanny-second-nanny-more",
-            "current_version": "CurseForge (2026.09.23)"
+            "current_version": "CurseForge (2026.12.02)",
+            "installed_asset_name": "LittleMsSam_BetterNanny.zip",
+            "local_file_size": 27200,
+            "local_file_mtime": 1796121492,
+            "local_file_sha256": "7f0f11ee3d84dd331e2dae99f89d65fb84d60f70be1b32dd16dff0f524827b6f"
         },
         {
             "name": "LittleMsSam_BetterNanny_Age_Adult-Elder.package",
@@ -501,7 +615,11 @@
             "source_type": "generic_web",
             "install_folder": "MOD LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-nanny-second-nanny-more",
-            "current_version": "CurseForge (2026.09.23)"
+            "current_version": "CurseForge (2026.12.02)",
+            "installed_asset_name": "LittleMsSam_BetterNanny.zip",
+            "local_file_size": 948,
+            "local_file_mtime": 1794980026,
+            "local_file_sha256": "3b0620373e7125e4ee37a5a870c0b96391373874884b5db2bd644acdb0cebf11"
         },
         {
             "name": "LittleMsSam_BetterNanny_BehaviourDoesNotAffectHousehold.package",
@@ -509,7 +627,11 @@
             "source_type": "generic_web",
             "install_folder": "MOD LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-nanny-second-nanny-more",
-            "current_version": "CurseForge (2026.09.23)"
+            "current_version": "CurseForge (2026.12.02)",
+            "installed_asset_name": "LittleMsSam_BetterNanny.zip",
+            "local_file_size": 937,
+            "local_file_mtime": 1796121492,
+            "local_file_sha256": "c1c1f2f7054e47a5cecd4a22b6629082d716eeecbbacadc2af9a096511251fb7"
         },
         {
             "name": "LittleMsSam_BetterNanny_NoCooking.package",
@@ -517,7 +639,11 @@
             "source_type": "generic_web",
             "install_folder": "MOD LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-nanny-second-nanny-more",
-            "current_version": "CurseForge (2026.09.23)"
+            "current_version": "CurseForge (2026.12.02)",
+            "installed_asset_name": "LittleMsSam_BetterNanny.zip",
+            "local_file_size": 410,
+            "local_file_mtime": 1794980026,
+            "local_file_sha256": "c8b1d7e692375b2309bade4fa095ecbc903b85e2a486f778a0a0a1fc78501bac"
         },
         {
             "name": "LittleMsSam_BetterNanny_NoCooking.ts4script",
@@ -525,7 +651,11 @@
             "source_type": "generic_web",
             "install_folder": "MOD LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-nanny-second-nanny-more",
-            "current_version": "CurseForge (2026.09.23)"
+            "current_version": "CurseForge (2026.12.02)",
+            "installed_asset_name": "LittleMsSam_BetterNanny.zip",
+            "local_file_size": 2221,
+            "local_file_mtime": 1794980026,
+            "local_file_sha256": "6a8d30dd358f9bb3be45ddc9a755d91f4acd5a70e072ef808ddee938eda4cf68"
         },
         {
             "name": "LittleMsSam_BetterNanny_Regular_And_SecondNanny_MainMod.package",
@@ -533,7 +663,11 @@
             "source_type": "generic_web",
             "install_folder": "MOD LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-nanny-second-nanny-more",
-            "current_version": "CurseForge (2026.09.23)"
+            "current_version": "CurseForge (2026.12.02)",
+            "installed_asset_name": "LittleMsSam_BetterNanny.zip",
+            "local_file_size": 12484,
+            "local_file_mtime": 1794980026,
+            "local_file_sha256": "3ad4819483a6d81519cd5268b6020f8a38fcc1830d568a1d4cee32841bd091ac"
         },
         {
             "name": "LittleMsSam_BetterNanny_Regular_And_SecondNanny_WorkingTime_8am-8pm_plusWeekend.package",
@@ -541,7 +675,11 @@
             "source_type": "generic_web",
             "install_folder": "MOD LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/better-nanny-second-nanny-more",
-            "current_version": "CurseForge (2026.09.23)"
+            "current_version": "CurseForge (2026.12.02)",
+            "installed_asset_name": "LittleMsSam_BetterNanny.zip",
+            "local_file_size": 2435,
+            "local_file_mtime": 1794980026,
+            "local_file_sha256": "3cb41618204a0dd29000bcb5ea7eb4d10cefaa5152af708fcf327f4af43d58a2"
         },
         {
             "name": "LittleMsSam_LetFriendsAgeUp.ts4script",
@@ -549,7 +687,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/let-friends-age-up",
-            "current_version": "CurseForge (2026.11.07)"
+            "current_version": "2026.11.07",
+            "installed_asset_name": "LittleMsSam_LetFriendsAgeUp.zip",
+            "local_file_size": 2004,
+            "local_file_mtime": 1794980030,
+            "local_file_sha256": "1b6315bac9f8d6d2bf62cc469bb4c4837290525d89bbacdb47b6810e2d9cad13",
+            "remote_sha256": "1b6315bac9f8d6d2bf62cc469bb4c4837290525d89bbacdb47b6810e2d9cad13"
         },
         {
             "name": "LittleMsSam_LetFriendsAgeUp.package",
@@ -557,7 +700,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/let-friends-age-up",
-            "current_version": "CurseForge (2026.11.07)"
+            "current_version": "2026.11.07",
+            "installed_asset_name": "LittleMsSam_LetFriendsAgeUp.zip",
+            "local_file_size": 27205,
+            "local_file_mtime": 1794980030,
+            "local_file_sha256": "38f82f24722bf90346fbb91d24ef41a07c8d50ea573a6e708a0ab7770604dbe9",
+            "remote_sha256": "1b6315bac9f8d6d2bf62cc469bb4c4837290525d89bbacdb47b6810e2d9cad13"
         },
         {
             "name": "LittleMsSam_RSM_BG_AutoBrushTeethAfterPuking.ts4script",
@@ -565,7 +713,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/rsm-auto-brush-teeth",
-            "current_version": "CurseForge (2026.08.09)"
+            "current_version": "2026.08.09",
+            "installed_asset_name": "LittleMsSam_RSM_BG_AutoBrushTeeth.zip",
+            "local_file_size": 2711,
+            "local_file_mtime": 1794980034,
+            "local_file_sha256": "aa04e50d7c7e6ca0a20f77e61f2be05709a5280dc6885443c8d8b05332d6431f",
+            "remote_sha256": "aa04e50d7c7e6ca0a20f77e61f2be05709a5280dc6885443c8d8b05332d6431f"
         },
         {
             "name": "LittleMsSam_RSM_BG_AutoBrushTeethAfterPuking.package",
@@ -573,7 +726,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/rsm-auto-brush-teeth",
-            "current_version": "CurseForge (2026.08.09)"
+            "current_version": "2026.08.09",
+            "installed_asset_name": "LittleMsSam_RSM_BG_AutoBrushTeeth.zip",
+            "local_file_size": 13653,
+            "local_file_mtime": 1794980034,
+            "local_file_sha256": "e209746d0e4076fdc5fedc6fe28bc2bc174b1b0839d0cd3458d6564eb6e9f374",
+            "remote_sha256": "aa04e50d7c7e6ca0a20f77e61f2be05709a5280dc6885443c8d8b05332d6431f"
         },
         {
             "name": "LittleMsSam_RSM_BG_AutoBrushTeethAfterPuking_Addon_AfterEatingToo.package",
@@ -581,7 +739,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD LMS",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/rsm-auto-brush-teeth",
-            "current_version": "CurseForge (2026.08.09)"
+            "current_version": "2026.08.09",
+            "installed_asset_name": "LittleMsSam_RSM_BG_AutoBrushTeeth.zip",
+            "local_file_size": 1827,
+            "local_file_mtime": 1794980034,
+            "local_file_sha256": "30ce1b1e47f17436c84edb0ac48d93370d4e9fec89d92cf1835960411243b19f",
+            "remote_sha256": "aa04e50d7c7e6ca0a20f77e61f2be05709a5280dc6885443c8d8b05332d6431f"
         },
         {
             "name": "[NORTHERN SIBERIA WINDS] GENTLE CAS LIGHTING.package",
@@ -589,7 +752,12 @@
             "source_type": "generic_web",
             "install_folder": "PRIO",
             "pinned_page_url": "https://www.patreon.com/northernsiberiawinds/posts/gentle-cas-mod-61063863",
-            "current_version": "Patreon (2023.07.25)"
+            "current_version": "2023.07.23",
+            "installed_asset_name": "[NORTHERN SIBERIA WINDS] GENTLE CAS LIGHTING.package",
+            "local_file_size": 4457,
+            "local_file_mtime": 1793774926,
+            "local_file_sha256": "596c23404fa5be45f14b32e939d80df4ebf8dcb5af05a832e662a48cf8653d23",
+            "remote_sha256": "596c23404fa5be45f14b32e939d80df4ebf8dcb5af05a832e662a48cf8653d23"
         },
         {
             "name": "!!!!![NORTHERN SIBERIA WINDS] Even Better In-Game Lighting Mod v1.1 Bright.package",
@@ -887,10 +1055,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD",
             "pinned_page_url": "https://www.curseforge.com/sims4/mods/less-facial-overaction",
-            "current_version": "CurseForge (2026.09.06)",
+            "current_version": "2026.09.06",
             "installed_asset_name": "sims4me_lessfacialoveraction.zip",
             "local_file_size": 634,
-            "local_file_mtime": 1788175484
+            "local_file_mtime": 1788175484,
+            "local_file_sha256": "b2af95d26431dd4f2a6b550feadb1c793811aa84b4aa4cbd36fb683044ec24df",
+            "remote_sha256": "b2af95d26431dd4f2a6b550feadb1c793811aa84b4aa4cbd36fb683044ec24df"
         },
         {
             "name": "WW_0nizu_Animations.package",
@@ -898,10 +1068,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD WickedWhims/Animations",
             "pinned_page_url": "https://wicked.cc/animations/0nizu/0nizu-animations-for-wickedwhims/",
-            "current_version": "Wicked.cc (2026.11.27)",
+            "current_version": "2026.11.27",
             "installed_asset_name": "WW_0nizu_Animations.package",
             "local_file_size": 30002307,
-            "local_file_mtime": 1795862306
+            "local_file_mtime": 1795870904,
+            "local_file_sha256": "d8fabdd4a2a16eae1573e430d7cebdb92ce9ec1a1fbfc1d4196dc9c34b43c8a3",
+            "remote_sha256": "d8fabdd4a2a16eae1573e430d7cebdb92ce9ec1a1fbfc1d4196dc9c34b43c8a3"
         },
         {
             "name": "WW_0nizu_Group_Animations.package",
@@ -909,10 +1081,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD WickedWhims/Animations",
             "pinned_page_url": "https://wicked.cc/animations/0nizu/0nizu-animations-for-wickedwhims/",
-            "current_version": "Wicked.cc (2026.11.27)",
+            "current_version": "2026.11.27",
             "installed_asset_name": "WW_0nizu_Animations.package",
             "local_file_size": 18203090,
-            "local_file_mtime": 1795861824
+            "local_file_mtime": 1795870906,
+            "local_file_sha256": "098cfa405d52ec412896103ba516bd2961372ae691e42c6e59b6aeb1b71a9697",
+            "remote_sha256": "098cfa405d52ec412896103ba516bd2961372ae691e42c6e59b6aeb1b71a9697"
         },
         {
             "name": "WW_0nizu_SpecialGift_Animations.package",
@@ -920,10 +1094,12 @@
             "source_type": "generic_web",
             "install_folder": "MOD WickedWhims/Animations",
             "pinned_page_url": "https://wicked.cc/animations/0nizu/0nizu-animations-for-wickedwhims/",
-            "current_version": "Wicked.cc (2026.11.27)",
+            "current_version": "2026.11.27",
             "installed_asset_name": "WW_0nizu_Animations.package",
             "local_file_size": 4454455,
-            "local_file_mtime": 1795861826
+            "local_file_mtime": 1795870908,
+            "local_file_sha256": "0ffad14b51f949f5a92d0d3417f4b53105664974a040fca541ee4fe400093586",
+            "remote_sha256": "0ffad14b51f949f5a92d0d3417f4b53105664974a040fca541ee4fe400093586"
         },
         {
             "name": "WW_Anarcis.package",
@@ -931,10 +1107,883 @@
             "source_type": "generic_web",
             "install_folder": "POSE\\WW Animation\\Anarcis 261028",
             "pinned_page_url": "https://wicked.cc/animations/anarcis/anarcis-animations-for-wickedwhims/",
-            "current_version": "Wicked.cc (2026.11.27)",
+            "current_version": "2026.11.27",
             "installed_asset_name": "WW_Anarcis.zip",
             "local_file_size": 309469007,
-            "local_file_mtime": 1785891726
+            "local_file_mtime": 1785891726,
+            "local_file_sha256": "00f62fe9f01756ad29d5a71cfd24e047fb0d67e25a09e5ea7ccadba045eb6940",
+            "remote_sha256": "00f62fe9f01756ad29d5a71cfd24e047fb0d67e25a09e5ea7ccadba045eb6940"
+        },
+        {
+            "name": "More_CAS_Columns_(4_Columns).package",
+            "local_file": "More_CAS_Columns_(4_Columns).package",
+            "source_type": "generic_web",
+            "install_folder": "MOD",
+            "pinned_page_url": "https://www.patreon.com/weerbesu/posts/more-columns-in-27751117",
+            "current_version": "v1.38",
+            "installed_asset_name": "More_CAS_Columns_(4_Columns).package",
+            "local_file_size": 884040,
+            "local_file_mtime": 1792398280,
+            "local_file_sha256": "f39bcb3b687c7254bb36bbc5212226ab01b1d0d357b308645726d248db285b85",
+            "remote_sha256": "f39bcb3b687c7254bb36bbc5212226ab01b1d0d357b308645726d248db285b85"
+        },
+        {
+            "name": "FriedGil_Random_Name_Korean_Translation_Compilation.package",
+            "local_file": "FriedGil_Random_Name_Korean_Translation_Compilation.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD",
+            "pinned_page_url": "https://blog.naver.com/friedg/221810746795",
+            "current_version": "2026.02.05",
+            "installed_asset_name": "FriedGil_Random_Name_Korean_Translation_Compilation.package",
+            "local_file_size": 568024,
+            "local_file_mtime": 1792399636,
+            "local_file_sha256": "1c384430fcb2d69c73e41aab01f470d1f3abb493ae98b9bd09971cbebb0f2b5b",
+            "remote_sha256": "1c384430fcb2d69c73e41aab01f470d1f3abb493ae98b9bd09971cbebb0f2b5b"
+        },
+        {
+            "name": "lot51_core.ts4script",
+            "local_file": "lot51_core.ts4script",
+            "source_type": "generic_web",
+            "install_folder": "MOD",
+            "pinned_page_url": "https://www.curseforge.com/sims4/mods/lot-51-core-library",
+            "current_version": "v1.43.1",
+            "installed_asset_name": "lot51_core_v1.43.1.zip",
+            "local_file_size": 562523,
+            "local_file_mtime": 1794637756,
+            "local_file_sha256": "bd50022da59594cd591728c7260b00829f8f45d6b1dd1d2aecdc86b7c8167706",
+            "remote_sha256": "bd50022da59594cd591728c7260b00829f8f45d6b1dd1d2aecdc86b7c8167706"
+        },
+        {
+            "name": "NV_SM_UI_Mood_01_Adult_All.package",
+            "local_file": "NV_SM_UI_Mood_01_Adult_All.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD",
+            "pinned_page_url": "https://www.patreon.com/nv_games/posts/small-mods-69121597",
+            "current_version": "2025.03.15",
+            "installed_asset_name": "NV. SM UI Mood 01.zip",
+            "local_file_size": 186253,
+            "local_file_mtime": 1742005732,
+            "local_file_sha256": "114b5f0f5a8d5e4618131b81e155094375a8bce2cfcd43ce4b83e19e9e3926d8",
+            "remote_sha256": "114b5f0f5a8d5e4618131b81e155094375a8bce2cfcd43ce4b83e19e9e3926d8"
+        },
+        {
+            "name": "NV_SM_UI_Mood_01_Children_All.package",
+            "local_file": "NV_SM_UI_Mood_01_Children_All.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD",
+            "pinned_page_url": "https://www.patreon.com/nv_games/posts/small-mods-69121597",
+            "current_version": "2025.03.15",
+            "installed_asset_name": "NV. SM UI Mood 01.zip",
+            "local_file_size": 162428,
+            "local_file_mtime": 1742006022,
+            "local_file_sha256": "acceff92e23a436fbee2064bb95a3645327bdf3917018e0265ab91e2e5e14eab",
+            "remote_sha256": "114b5f0f5a8d5e4618131b81e155094375a8bce2cfcd43ce4b83e19e9e3926d8"
+        },
+        {
+            "name": "Tmex-BetterExceptions.ts4script",
+            "local_file": "Tmex-BetterExceptions.ts4script",
+            "source_type": "generic_web",
+            "install_folder": "MOD",
+            "pinned_page_url": "https://www.patreon.com/TwistedMexi/posts/better-v3-17-mod-130049745",
+            "current_version": "v3.17",
+            "installed_asset_name": "TwistedMexi's Better Exceptions v3.17 Official.zip",
+            "local_file_size": 108328,
+            "local_file_mtime": 1781829538,
+            "local_file_sha256": "35f254fe4afff5fb41766e1582c06a28f25114f244cb5e120314619901b5ce14",
+            "remote_sha256": "35f254fe4afff5fb41766e1582c06a28f25114f244cb5e120314619901b5ce14"
+        },
+        {
+            "name": "Lumpinou_ContextualSocialInteractions.package",
+            "local_file": "Lumpinou_ContextualSocialInteractions.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\Lumpinou",
+            "pinned_page_url": "https://www.patreon.com/lumpinou/posts/mod-contextual-4-40485793",
+            "current_version": "2026.02.05",
+            "installed_asset_name": "Lumpinou_ContextualSocialInteractions.package",
+            "local_file_size": 313607,
+            "local_file_mtime": 1793688910,
+            "local_file_sha256": "dd68c8b48ccb5df53f03a44d408c967b4956c50b3b6a53628f5ddb172d9cfa91",
+            "remote_sha256": "dd68c8b48ccb5df53f03a44d408c967b4956c50b3b6a53628f5ddb172d9cfa91"
+        },
+        {
+            "name": "Lumpinou_FirstImpressions_Optional_IntroTypeMatters.package",
+            "local_file": "Lumpinou_FirstImpressions_Optional_IntroTypeMatters.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\Lumpinou",
+            "pinned_page_url": "https://www.patreon.com/lumpinou/posts/mod-first-sims-4-44832679",
+            "current_version": "2024.09.17",
+            "installed_asset_name": "Lumpinou_FirstImpressions_v1_WithTimeDecay_3days.zip",
+            "local_file_size": 7013,
+            "local_file_mtime": 1795081922,
+            "local_file_sha256": "383ab34e767510cd46d614cac6b84ca127d57048ee03e9a81558fa6214613d53",
+            "remote_sha256": "2e21835f35eca402e02ec6152a6634bb3b6abbffb933d7509824acaf0fa05967"
+        },
+        {
+            "name": "Lumpinou_FirstImpressions_Optional_PostConversationMoodlets.package",
+            "local_file": "Lumpinou_FirstImpressions_Optional_PostConversationMoodlets.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\Lumpinou",
+            "pinned_page_url": "https://www.patreon.com/lumpinou/posts/mod-first-sims-4-44832679",
+            "current_version": "2024.09.17",
+            "installed_asset_name": "Lumpinou_FirstImpressions_v1_WithTimeDecay_3days.zip",
+            "local_file_size": 3706,
+            "local_file_mtime": 1795081922,
+            "local_file_sha256": "c5a1e8781abd4e209341e93beedba828112b07664be53da64d73322436701f1e",
+            "remote_sha256": "2e21835f35eca402e02ec6152a6634bb3b6abbffb933d7509824acaf0fa05967"
+        },
+        {
+            "name": "Lumpinou_MoodPackMod.package",
+            "local_file": "Lumpinou_MoodPackMod.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\Lumpinou",
+            "pinned_page_url": "https://www.patreon.com/lumpinou/posts/mod-lumpinous-43759541",
+            "current_version": "v1.677",
+            "installed_asset_name": "Lumpinou_MoodPackMod_v1.677.package",
+            "local_file_size": 667051,
+            "local_file_mtime": 1793689046,
+            "local_file_sha256": "256d1a07088e51318bff2f4456cfe5a63000db1ab01501d9193b9a207b0d5640",
+            "remote_sha256": "256d1a07088e51318bff2f4456cfe5a63000db1ab01501d9193b9a207b0d5640"
+        },
+        {
+            "name": "Lumpinou_RoadToRomance_LovestruckEp.package",
+            "local_file": "Lumpinou_RoadToRomance_LovestruckEp.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\Lumpinou",
+            "pinned_page_url": "https://www.patreon.com/lumpinou/posts/mod-road-to-or-4-39785932",
+            "current_version": "2025.02.02",
+            "installed_asset_name": "Lumpinou_RoadToRomance_LovestruckEp.package",
+            "local_file_size": 537390,
+            "local_file_mtime": 1793689108,
+            "local_file_sha256": "425db6683be42637e4a033f99e0b15a73da49851256d4b5ca4da0c619c22e27d",
+            "remote_sha256": "425db6683be42637e4a033f99e0b15a73da49851256d4b5ca4da0c619c22e27d"
+        },
+        {
+            "name": "TalentsWeaknesses_Core_(Required).package",
+            "local_file": "TalentsWeaknesses_Core_(Required).package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\Lumpinou",
+            "pinned_page_url": "https://www.patreon.com/lumpinou/posts/mod-talents-51561971",
+            "current_version": "2026.04.03",
+            "installed_asset_name": "Lumpinou_TalentsAndWeaknesses.zip",
+            "local_file_size": 418098,
+            "local_file_mtime": 1793689624,
+            "local_file_sha256": "f3b2c2ae3b5f6c2b69800ddda50615823a97f1fd48f0c76497c3376bff674e66",
+            "remote_sha256": "f3b2c2ae3b5f6c2b69800ddda50615823a97f1fd48f0c76497c3376bff674e66"
+        },
+        {
+            "name": "TalentsWeaknesses_Optional_AutoAssignTalentsAndWeaknesses.package",
+            "local_file": "TalentsWeaknesses_Optional_AutoAssignTalentsAndWeaknesses.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\Lumpinou",
+            "pinned_page_url": "https://www.patreon.com/lumpinou/posts/mod-talents-51561971",
+            "current_version": "2026.04.03",
+            "installed_asset_name": "Lumpinou_TalentsAndWeaknesses.zip",
+            "local_file_size": 1788,
+            "local_file_mtime": 1793689624,
+            "local_file_sha256": "f97ad0a0d7b768a6570393806658f4a062ab44789e27359051998a7db4b979a5",
+            "remote_sha256": "f3b2c2ae3b5f6c2b69800ddda50615823a97f1fd48f0c76497c3376bff674e66"
+        },
+        {
+            "name": "TalentsWeaknesses_Optional_NoInteractionForBlockedSkills_Mischief.package",
+            "local_file": "TalentsWeaknesses_Optional_NoInteractionForBlockedSkills_Mischief.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\Lumpinou",
+            "pinned_page_url": "https://www.patreon.com/lumpinou/posts/mod-talents-51561971",
+            "current_version": "2026.04.03",
+            "installed_asset_name": "Lumpinou_TalentsAndWeaknesses.zip",
+            "local_file_size": 465,
+            "local_file_mtime": 1793689624,
+            "local_file_sha256": "3d1f7b3dc1e83e4038b15498cb2b075b78861e85e25b9465114e9fd04a088810",
+            "remote_sha256": "f3b2c2ae3b5f6c2b69800ddda50615823a97f1fd48f0c76497c3376bff674e66"
+        },
+        {
+            "name": "PersonalityPlease!_CatsDogs_ByPolarbearsims.package",
+            "local_file": "PersonalityPlease!_CatsDogs_ByPolarbearsims.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\PolarBearSims",
+            "pinned_page_url": "https://modthesims.info/d/594573/have-some-personality-please.html",
+            "current_version": "2025.05.26",
+            "installed_asset_name": "PersonalityPlease!_CatsDogs.zip",
+            "local_file_size": 102154,
+            "local_file_mtime": 1795129474,
+            "local_file_sha256": "535a4673305b36f6924e7d0886485aa22e17fdbeeb2c8a10cef28d0ab1626ba0",
+            "remote_sha256": "535a4673305b36f6924e7d0886485aa22e17fdbeeb2c8a10cef28d0ab1626ba0"
+        },
+        {
+            "name": "PersonalityPlease_MeanInteractions_ByPolarbearsims.package",
+            "local_file": "PersonalityPlease_MeanInteractions_ByPolarbearsims.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\PolarBearSims",
+            "pinned_page_url": "https://modthesims.info/d/594573/have-some-personality-please.html",
+            "current_version": "2025.05.24",
+            "installed_asset_name": "PersonalityPlease_MeanInteractions.zip",
+            "local_file_size": 65550,
+            "local_file_mtime": 1795129478,
+            "local_file_sha256": "fe6161bed76ac3da32055b79fbcd19422b52aaf11f5b33601f411380cdd01e1e",
+            "remote_sha256": "fe6161bed76ac3da32055b79fbcd19422b52aaf11f5b33601f411380cdd01e1e"
+        },
+        {
+            "name": "Personality_Please_Woohoo-TryForBabyRestricted_ByPolarbearsims.package",
+            "local_file": "Personality_Please_Woohoo-TryForBabyRestricted_ByPolarbearsims.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\PolarBearSims",
+            "pinned_page_url": "https://modthesims.info/d/594573/have-some-personality-please.html",
+            "current_version": "2023.10.26",
+            "installed_asset_name": "Personality_Please_Woohoo-TryForBabyRestricted.zip",
+            "local_file_size": 535792,
+            "local_file_mtime": 1795129484,
+            "local_file_sha256": "d798ade159f5e43c84c53d16f8360292b4c14fae6a619c22813a1070361660b3",
+            "remote_sha256": "d798ade159f5e43c84c53d16f8360292b4c14fae6a619c22813a1070361660b3"
+        },
+        {
+            "name": "Personality_Please!_Toddlers_By_Polarbearsims.package",
+            "local_file": "Personality_Please!_Toddlers_By_Polarbearsims.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\PolarBearSims",
+            "pinned_page_url": "https://modthesims.info/d/594573/have-some-personality-please.html",
+            "current_version": "2025.05.24",
+            "installed_asset_name": "Personality_Please!_Toddlers.zip",
+            "local_file_size": 97906,
+            "local_file_mtime": 1795129468,
+            "local_file_sha256": "c832de5923ad0de2233af7000b3648de395c8ba76c94f2d48d6ba6580a0916c6",
+            "remote_sha256": "c832de5923ad0de2233af7000b3648de395c8ba76c94f2d48d6ba6580a0916c6"
+        },
+        {
+            "name": "RestrictedRomance_ByPolarbearsims.package",
+            "local_file": "RestrictedRomance_ByPolarbearsims.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\PolarBearSims",
+            "pinned_page_url": "https://modthesims.info/d/594573/have-some-personality-please.html",
+            "current_version": "2022.08.09",
+            "installed_asset_name": "RestrictedRomance.zip",
+            "local_file_size": 1205,
+            "local_file_mtime": 1795129464,
+            "local_file_sha256": "56c32a9999162d3e422b598c13241a12a052a2b4138daa3ff3cd8cea424af6fc",
+            "remote_sha256": "56c32a9999162d3e422b598c13241a12a052a2b4138daa3ff3cd8cea424af6fc"
+        },
+        {
+            "name": "Personality_Please!_By_Polarbearsims.package",
+            "local_file": "Personality_Please!_By_Polarbearsims.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\PolarBearSims",
+            "pinned_page_url": "https://modthesims.info/d/594573/have-some-personality-please.html",
+            "current_version": "2025.05.24",
+            "installed_asset_name": "Personality_Please!.zip",
+            "local_file_size": 373987,
+            "local_file_mtime": 1795129460,
+            "local_file_sha256": "fa6385d67a819563ffee3c0001dea8a4238953c4c5262c2a00ca4aa42e3903cf",
+            "remote_sha256": "fa6385d67a819563ffee3c0001dea8a4238953c4c5262c2a00ca4aa42e3903cf"
+        },
+        {
+            "name": "Sims_LearnInfo_BYPolarbearsims.package",
+            "local_file": "Sims_LearnInfo_BYPolarbearsims.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\PolarBearSims",
+            "pinned_page_url": "https://modthesims.info/d/594573/have-some-personality-please.html",
+            "current_version": "2025.05.24",
+            "installed_asset_name": "Sims_LearnInfo.zip",
+            "local_file_size": 9483,
+            "local_file_mtime": 1795129456,
+            "local_file_sha256": "da808eaeefa4468818bcb4920100dc64e42e3677b097b292507aaa5f9e4951d9",
+            "remote_sha256": "da808eaeefa4468818bcb4920100dc64e42e3677b097b292507aaa5f9e4951d9"
+        },
+        {
+            "name": "simkatu_canvas_frame_override_v2.package",
+            "local_file": "simkatu_canvas_frame_override_v2.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/painting-mini-130600688",
+            "current_version": "2026.08.02",
+            "installed_asset_name": "simkatu_canvas_frame_override_v2.package",
+            "local_file_size": 3190842,
+            "local_file_mtime": 1796215670,
+            "local_file_sha256": "4be12b49617a0f9a5667412450e67fd1f58c50e8e160d078bb9191ea640bfea9",
+            "remote_sha256": "4be12b49617a0f9a5667412450e67fd1f58c50e8e160d078bb9191ea640bfea9"
+        },
+        {
+            "name": "simkatu_cuddle_while_watching_tv.package",
+            "local_file": "simkatu_cuddle_while_watching_tv.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/cuddle-while-tv-161199341",
+            "current_version": "2026.08.31",
+            "installed_asset_name": "simkatu_cuddle_while_watching_tv.package",
+            "local_file_size": 625709,
+            "local_file_mtime": 1796217418,
+            "local_file_sha256": "df2d0e54c7f2b16fc7eb831d028c84db7081d6ed968121155262ddc4c193fe84",
+            "remote_sha256": "df2d0e54c7f2b16fc7eb831d028c84db7081d6ed968121155262ddc4c193fe84"
+        },
+        {
+            "name": "simkatu_compute_animation_override.package",
+            "local_file": "simkatu_compute_animation_override.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/computer-126595678",
+            "current_version": "2025.06.25",
+            "installed_asset_name": "simkatu_compute_animation_override.package",
+            "local_file_size": 4002160,
+            "local_file_mtime": 1796215684,
+            "local_file_sha256": "c987a933d1122e4f42fa13d288699a05faed0d0271bddf65cc725bfb44c9002e",
+            "remote_sha256": "c987a933d1122e4f42fa13d288699a05faed0d0271bddf65cc725bfb44c9002e"
+        },
+        {
+            "name": "simkatu_functional_mini_easels.package",
+            "local_file": "simkatu_functional_mini_easels.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/painting-mini-130600688",
+            "current_version": "2026.08.02",
+            "installed_asset_name": "simkatu_functional_mini_easels.package",
+            "local_file_size": 1898732,
+            "local_file_mtime": 1796215668,
+            "local_file_sha256": "4e3dc42a376cda419b939b79536a8894551015d85a1b60d99e1462372da57ea2",
+            "remote_sha256": "4e3dc42a376cda419b939b79536a8894551015d85a1b60d99e1462372da57ea2"
+        },
+        {
+            "name": "simkatu_eating_at_table_animation_override.package",
+            "local_file": "simkatu_eating_at_table_animation_override.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/eating-at-table-134998014",
+            "current_version": "2025.07.26",
+            "installed_asset_name": "simkatu_eating_at_table_animation_override.package",
+            "local_file_size": 1820056,
+            "local_file_mtime": 1796215616,
+            "local_file_sha256": "bf3ae828d76b181a34cffa83228386e9d439cc756ea33ca315c055537aabe810",
+            "remote_sha256": "bf3ae828d76b181a34cffa83228386e9d439cc756ea33ca315c055537aabe810"
+        },
+        {
+            "name": "simkatu_functional_stroller_gameanim_override.package",
+            "local_file": "simkatu_functional_stroller_gameanim_override.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/functional-for-149952231",
+            "current_version": "2026.03.07",
+            "installed_asset_name": "simkatu_functional_stroller_gameanim_override.package",
+            "local_file_size": 570411,
+            "local_file_mtime": 1796217648,
+            "local_file_sha256": "9bdbec424f5c1dc365052bda8cc67f4c11b12000f04c013a1e85645c2ef1ca21",
+            "remote_sha256": "9bdbec424f5c1dc365052bda8cc67f4c11b12000f04c013a1e85645c2ef1ca21"
+        },
+        {
+            "name": "simkatu_giveMedicine_v2_sickness_ailments_GTW_EBN.package",
+            "local_file": "simkatu_giveMedicine_v2_sickness_ailments_GTW_EBN.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/give-medicine-to-160426834",
+            "current_version": "2026.06.07",
+            "installed_asset_name": "simkatu_giveMedicine_v2_sickness_ailments_GTW_EBN.package",
+            "local_file_size": 9123,
+            "local_file_mtime": 1796217592,
+            "local_file_sha256": "792b0536b67155390f256ecc5c430092c616b74bb1166895f486d8b3cea19578",
+            "remote_sha256": "792b0536b67155390f256ecc5c430092c616b74bb1166895f486d8b3cea19578"
+        },
+        {
+            "name": "simkatu_functional_stroller.package",
+            "local_file": "simkatu_functional_stroller.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/functional-for-149952231",
+            "current_version": "2026.03.07",
+            "installed_asset_name": "simkatu_functional_stroller.package",
+            "local_file_size": 5850413,
+            "local_file_mtime": 1796217648,
+            "local_file_sha256": "9560cbf9e4720bda2547e1de42e45646a9e07acc67f180f27ad9e4234b38b35e",
+            "remote_sha256": "9560cbf9e4720bda2547e1de42e45646a9e07acc67f180f27ad9e4234b38b35e"
+        },
+        {
+            "name": "simkatu_hangout_and_chat_on_bed.package",
+            "local_file": "simkatu_hangout_and_chat_on_bed.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/hang-out-and-on-143636880",
+            "current_version": "2026.07.03",
+            "installed_asset_name": "simkatu_hangout_and_chat_on_bed.package",
+            "local_file_size": 1919004,
+            "local_file_mtime": 1796217444,
+            "local_file_sha256": "c60071c10a206002110fd936d319e04b3a057b4b2bb6a31a201700896ef782f5",
+            "remote_sha256": "c60071c10a206002110fd936d319e04b3a057b4b2bb6a31a201700896ef782f5"
+        },
+        {
+            "name": "simkatu_infant_lap_interactions.package",
+            "local_file": "simkatu_infant_lap_interactions.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/lap-reading-for-121264123",
+            "current_version": "2025.11.26",
+            "installed_asset_name": "simkatu_infant_lap_interactions.package",
+            "local_file_size": 1855131,
+            "local_file_mtime": 1796217522,
+            "local_file_sha256": "6163a02e92ecc5351e498d318f9e9e92eb012bcde669f8cb66a2f8056816bceb",
+            "remote_sha256": "6163a02e92ecc5351e498d318f9e9e92eb012bcde669f8cb66a2f8056816bceb"
+        },
+        {
+            "name": "simkatu_infants_toddlers_play_toys_on_highchairs_cribs.package",
+            "local_file": "simkatu_infants_toddlers_play_toys_on_highchairs_cribs.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/playing-with-on-132837938",
+            "current_version": "2026.02.14",
+            "installed_asset_name": "simkatu_infants_toddlers_play_toys_on_highchairs_cribs.package",
+            "local_file_size": 1786053,
+            "local_file_mtime": 1796217540,
+            "local_file_sha256": "e552efd65cd4117c13d07c7563fda1c5c2c7316f5ffb888014bb4448786484cd",
+            "remote_sha256": "e552efd65cd4117c13d07c7563fda1c5c2c7316f5ffb888014bb4448786484cd"
+        },
+        {
+            "name": "simkatu_interaction_ask_to_learn_how_to_kiss.package",
+            "local_file": "simkatu_interaction_ask_to_learn_how_to_kiss.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/new-interaction-109317608",
+            "current_version": "2025.04.07",
+            "installed_asset_name": "simkatu_interaction_ask_to_learn_how_to_kiss.package",
+            "local_file_size": 2197754,
+            "local_file_mtime": 1796217456,
+            "local_file_sha256": "5a8fec1dd3f612baa582f7a3c074040835bc7e395aa12bf9a44f12afbc3af7e1",
+            "remote_sha256": "5a8fec1dd3f612baa582f7a3c074040835bc7e395aa12bf9a44f12afbc3af7e1"
+        },
+        {
+            "name": "simkatu_intimate_lap_kiss.package",
+            "local_file": "simkatu_intimate_lap_kiss.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/intimate-lap-156435424",
+            "current_version": "2026.04.24",
+            "installed_asset_name": "simkatu_intimate_lap_kiss.package",
+            "local_file_size": 3408869,
+            "local_file_mtime": 1796217432,
+            "local_file_sha256": "c17401711344faad4848424b2e41042dda85d913d1bdc41d8ef3572926a2b669",
+            "remote_sha256": "c17401711344faad4848424b2e41042dda85d913d1bdc41d8ef3572926a2b669"
+        },
+        {
+            "name": "simkatu_mirrorphoto_posepack_female.package",
+            "local_file": "simkatu_mirrorphoto_posepack_female.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/mirror-selfie-146833653",
+            "current_version": "2026.08.31",
+            "installed_asset_name": "simkatu_mirrorphoto_posepack_female.package",
+            "local_file_size": 235338,
+            "local_file_mtime": 1796217266,
+            "local_file_sha256": "44cec7600527897864cc9341b19f3a48af9b17113348d40984b6058099e35465",
+            "remote_sha256": "44cec7600527897864cc9341b19f3a48af9b17113348d40984b6058099e35465"
+        },
+        {
+            "name": "simkatu_mirrorphoto_posepack_male.package",
+            "local_file": "simkatu_mirrorphoto_posepack_male.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/mirror-selfie-146833653",
+            "current_version": "2026.08.31",
+            "installed_asset_name": "simkatu_mirrorphoto_posepack_male.package",
+            "local_file_size": 215645,
+            "local_file_mtime": 1796217266,
+            "local_file_sha256": "15538379dcb3f06a683d08ccbba253fb477c965950ae9848ddcbcce5ce61908f",
+            "remote_sha256": "15538379dcb3f06a683d08ccbba253fb477c965950ae9848ddcbcce5ce61908f"
+        },
+        {
+            "name": "simkatu_mirrorphoto_v2_genderneutral.package",
+            "local_file": "simkatu_mirrorphoto_v2_genderneutral.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/mirror-selfie-146833653",
+            "current_version": "2026.08.31",
+            "installed_asset_name": "simkatu_mirrorphoto_v2_genderneutral.package",
+            "local_file_size": 177170,
+            "local_file_mtime": 1796217234,
+            "local_file_sha256": "12dbd38d3466e5c7fe18fcf62084e5ff6b6a073d87b5fe2109f825a2221d6558",
+            "remote_sha256": "12dbd38d3466e5c7fe18fcf62084e5ff6b6a073d87b5fe2109f825a2221d6558"
+        },
+        {
+            "name": "simkatu_kids_interactions_pack_v2_custom_homework.package",
+            "local_file": "simkatu_kids_interactions_pack_v2_custom_homework.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/kids-interaction-125422688",
+            "current_version": "2026.03.20",
+            "installed_asset_name": "simkatu_kids_interactions_pack_v2_custom_homework.package",
+            "local_file_size": 2492487,
+            "local_file_mtime": 1796217574,
+            "local_file_sha256": "2594af6fcb24841bb7755d1a5807ba36001741698b66b44cd05c656447e05f12",
+            "remote_sha256": "2594af6fcb24841bb7755d1a5807ba36001741698b66b44cd05c656447e05f12"
+        },
+        {
+            "name": "simkatu_nap_on_the_table.package",
+            "local_file": "simkatu_nap_on_the_table.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/nap-on-table-112677899",
+            "current_version": "2026.05.15",
+            "installed_asset_name": "simkatu_nap_on_the_table.package",
+            "local_file_size": 173890,
+            "local_file_mtime": 1796217326,
+            "local_file_sha256": "5a286c8864521aeabf3b04b8e9d2522c7c7da52e50ac024c2da578158470643a",
+            "remote_sha256": "5a286c8864521aeabf3b04b8e9d2522c7c7da52e50ac024c2da578158470643a"
+        },
+        {
+            "name": "simkatu_override_gradeschool_homework.package",
+            "local_file": "simkatu_override_gradeschool_homework.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/kids-interaction-125422688",
+            "current_version": "2026.03.20",
+            "installed_asset_name": "simkatu_override_gradeschool_homework.package",
+            "local_file_size": 54511,
+            "local_file_mtime": 1796217572,
+            "local_file_sha256": "12adab88b47473ce82e0064da7881b54f4d0846d9bfdd0a265b85a1fc6cff246",
+            "remote_sha256": "12adab88b47473ce82e0064da7881b54f4d0846d9bfdd0a265b85a1fc6cff246"
+        },
+        {
+            "name": "simkatu_music_listening_interactions.package",
+            "local_file": "simkatu_music_listening_interactions.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/new-music-114984579",
+            "current_version": "2026.03.20",
+            "installed_asset_name": "simkatu_music_listening_interactions.package",
+            "local_file_size": 619708,
+            "local_file_mtime": 1796217296,
+            "local_file_sha256": "15b0d628009dc3d7319afede82ea6666c57019dd90b0c61a0a06caadb61a561d",
+            "remote_sha256": "15b0d628009dc3d7319afede82ea6666c57019dd90b0c61a0a06caadb61a561d"
+        },
+        {
+            "name": "simkatu_nap_with_baby_in_bed.package",
+            "local_file": "simkatu_nap_with_baby_in_bed.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/nap-with-baby-in-137123858",
+            "current_version": "2026.04.18",
+            "installed_asset_name": "simkatu_nap_with_baby_in_bed.package",
+            "local_file_size": 1112267,
+            "local_file_mtime": 1796217488,
+            "local_file_sha256": "c6a56c16ad32341dfd96954d8c2f269ad392dbc5c20dc446a539cf4e1cd6d314",
+            "remote_sha256": "c6a56c16ad32341dfd96954d8c2f269ad392dbc5c20dc446a539cf4e1cd6d314"
+        },
+        {
+            "name": "simkatu_nap_with_infant.package",
+            "local_file": "simkatu_nap_with_infant.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/take-nap-with-116027318",
+            "current_version": "2025.02.25",
+            "installed_asset_name": "simkatu_nap_with_infant.package",
+            "local_file_size": 689456,
+            "local_file_mtime": 1796217496,
+            "local_file_sha256": "39aa1eaeb0ca7a5faf9c49d17f02a245231e92be2501500e36a60bb79426c1c7",
+            "remote_sha256": "39aa1eaeb0ca7a5faf9c49d17f02a245231e92be2501500e36a60bb79426c1c7"
+        },
+        {
+            "name": "simkatu_nap_with_toddler.package",
+            "local_file": "simkatu_nap_with_toddler.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/take-nap-with-172527464",
+            "current_version": "2026.10.17",
+            "installed_asset_name": "simkatu_nap_with_toddler.package",
+            "local_file_size": 627614,
+            "local_file_mtime": 1796217504,
+            "local_file_sha256": "3fadb11fae5c47980e81574ba5b426ece281bad59662cfbf3194e37526e43c26",
+            "remote_sha256": "3fadb11fae5c47980e81574ba5b426ece281bad59662cfbf3194e37526e43c26"
+        },
+        {
+            "name": "simkatu_painting_animation_override_gender_neutral.package",
+            "local_file": "simkatu_painting_animation_override_gender_neutral.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/painting-mini-130600688",
+            "current_version": "2026.08.02",
+            "installed_asset_name": "simkatu_painting_animation_override_gender_neutral.package",
+            "local_file_size": 1009057,
+            "local_file_mtime": 1796215654,
+            "local_file_sha256": "1ba0bd4a7751dd2061cae540550b8ed71f0a0eee0f2942e11656cfa248fec948",
+            "remote_sha256": "1ba0bd4a7751dd2061cae540550b8ed71f0a0eee0f2942e11656cfa248fec948"
+        },
+        {
+            "name": "simkatu_override_of_the_singing_animation_with_microphone.package",
+            "local_file": "simkatu_override_of_the_singing_animation_with_microphone.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/override-of-with-107265096",
+            "current_version": "2024.07.01",
+            "installed_asset_name": "simkatu_override_of_the_singing_animation_with_microphone.package",
+            "local_file_size": 234257,
+            "local_file_mtime": 1796217136,
+            "local_file_sha256": "9d652570f85cd2b223c5e882161fedbb4123849d3b93d4d19cb764f877d498f0",
+            "remote_sha256": "9d652570f85cd2b223c5e882161fedbb4123849d3b93d4d19cb764f877d498f0"
+        },
+        {
+            "name": "simkatu_read_in_bed.package",
+            "local_file": "simkatu_read_in_bed.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/read-in-bed-128394840",
+            "current_version": "2026.08.31",
+            "installed_asset_name": "simkatu_read_in_bed.package",
+            "local_file_size": 722559,
+            "local_file_mtime": 1796217280,
+            "local_file_sha256": "fae651a93999eaa6d982c192bcee276f7e92f500c1c7a45f50b6cb7e13f3d0e6",
+            "remote_sha256": "fae651a93999eaa6d982c192bcee276f7e92f500c1c7a45f50b6cb7e13f3d0e6"
+        },
+        {
+            "name": "simkatu_phone_calls_animations_override.package",
+            "local_file": "simkatu_phone_calls_animations_override.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/phone-call-118902550",
+            "current_version": "2025.06.04",
+            "installed_asset_name": "simkatu_phone_calls_animations_override.package",
+            "local_file_size": 2108816,
+            "local_file_mtime": 1796217100,
+            "local_file_sha256": "b275310b59277ce5ca84a7c7282585d5841c5772c7a1e82e2cfddd0a2b325e00",
+            "remote_sha256": "b275310b59277ce5ca84a7c7282585d5841c5772c7a1e82e2cfddd0a2b325e00"
+        },
+        {
+            "name": "simkatu_read_snuggle_toddlerbed.package",
+            "local_file": "simkatu_read_snuggle_toddlerbed.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/read-and-snuggle-139398872",
+            "current_version": "2025.09.21",
+            "installed_asset_name": "simkatu_read_snuggle_toddlerbed.package",
+            "local_file_size": 1412076,
+            "local_file_mtime": 1796217530,
+            "local_file_sha256": "0af2982df1552a0599da287f9dfa276c921a0c62fac13b110a0337f893030ffd",
+            "remote_sha256": "0af2982df1552a0599da287f9dfa276c921a0c62fac13b110a0337f893030ffd"
+        },
+        {
+            "name": "simkatu_selfcare_wallSanitizer_baseGame.package",
+            "local_file": "simkatu_selfcare_wallSanitizer_baseGame.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/wash-face-and-159477437",
+            "current_version": "2026.08.31",
+            "installed_asset_name": "simkatu_selfcare_wallSanitizer_baseGame.package",
+            "local_file_size": 173698,
+            "local_file_mtime": 1796217212,
+            "local_file_sha256": "301cfef6930e6dfae28c9fb96a442633fa5bbbd0919a6330dfa79f1ecbc73f7f",
+            "remote_sha256": "301cfef6930e6dfae28c9fb96a442633fa5bbbd0919a6330dfa79f1ecbc73f7f"
+        },
+        {
+            "name": "simkatu_selfcare_handSanitizer.package",
+            "local_file": "simkatu_selfcare_handSanitizer.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/wash-face-and-159477437",
+            "current_version": "2026.08.31",
+            "installed_asset_name": "simkatu_selfcare_handSanitizer.package",
+            "local_file_size": 660877,
+            "local_file_mtime": 1796217208,
+            "local_file_sha256": "b32b6c97464e66e0041d6caaf108ae0e9b3c1fea4e971c67e6216152880764b0",
+            "remote_sha256": "b32b6c97464e66e0041d6caaf108ae0e9b3c1fea4e971c67e6216152880764b0"
+        },
+        {
+            "name": "simkatu_selfcare_washFace.package",
+            "local_file": "simkatu_selfcare_washFace.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/wash-face-and-159477437",
+            "current_version": "2026.08.31",
+            "installed_asset_name": "simkatu_selfcare_washFace.package",
+            "local_file_size": 454174,
+            "local_file_mtime": 1796217208,
+            "local_file_sha256": "ef5cb4c8707df0e26569485662cc7995ed6f0ce10886345e79a19a65af01eaca",
+            "remote_sha256": "ef5cb4c8707df0e26569485662cc7995ed6f0ce10886345e79a19a65af01eaca"
+        },
+        {
+            "name": "simkatu_relaxed_tv_watching_override.package",
+            "local_file": "simkatu_relaxed_tv_watching_override.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/relaxed-tv-113487807",
+            "current_version": "2026.10.30",
+            "installed_asset_name": "simkatu_relaxed_tv_watching_override.package",
+            "local_file_size": 1088601,
+            "local_file_mtime": 1796217122,
+            "local_file_sha256": "636599def56c63d7379843dbcff03750ad53cf2727b113f75dcd728e280a32b2",
+            "remote_sha256": "636599def56c63d7379843dbcff03750ad53cf2727b113f75dcd728e280a32b2"
+        },
+        {
+            "name": "simkatu_show_off_the_baby.package",
+            "local_file": "simkatu_show_off_the_baby.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/show-off-baby-145686121",
+            "current_version": "2025.12.12",
+            "installed_asset_name": "simkatu_show_off_the_baby.package",
+            "local_file_size": 645690,
+            "local_file_mtime": 1796217472,
+            "local_file_sha256": "bc43740cf4db4943cec617e46ecaa7ad87798971463bcfa4e8c06c1105ada515",
+            "remote_sha256": "bc43740cf4db4943cec617e46ecaa7ad87798971463bcfa4e8c06c1105ada515"
+        },
+        {
+            "name": "simkatu_writing_animation_override.package",
+            "local_file": "simkatu_writing_animation_override.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/writing-override-113770138",
+            "current_version": "2024.10.16",
+            "installed_asset_name": "simkatu_writing_animation_override.package",
+            "local_file_size": 458578,
+            "local_file_mtime": 1796217110,
+            "local_file_sha256": "580c819d9803715ace04ba09ac4322d7f8009666e7254d6f3c07b51c72e10238",
+            "remote_sha256": "580c819d9803715ace04ba09ac4322d7f8009666e7254d6f3c07b51c72e10238"
+        },
+        {
+            "name": "roBurky - FitnessControls-Limits-1.75x-Increased.package",
+            "local_file": "roBurky - FitnessControls-Limits-1.75x-Increased.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD Fitness Controls",
+            "pinned_page_url": "https://roburky.itch.io/sims4-fitness",
+            "current_version": "v2.0.12.0",
+            "installed_asset_name": "roBurky - FitnessControls-Limits-1.75x-Increased.zip",
+            "local_file_size": 4242,
+            "local_file_mtime": 1793761882,
+            "local_file_sha256": "0aa76184f5f9f895e4b000ab2ffeac33626f96dcdae68b0e9e2adc9fcb156b78",
+            "remote_sha256": "0aa76184f5f9f895e4b000ab2ffeac33626f96dcdae68b0e9e2adc9fcb156b78"
+        },
+        {
+            "name": "lotharihoe_simspawnoverhaul.package",
+            "local_file": "lotharihoe_simspawnoverhaul.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD Sim Spawn Overhaul",
+            "pinned_page_url": "https://www.curseforge.com/sims4/mods/sim-spawn-overhaul",
+            "current_version": "v3.0.3",
+            "installed_asset_name": "lotharihoe_simspawnoverhaul.zip",
+            "local_file_size": 108436,
+            "local_file_mtime": 1794637826,
+            "local_file_sha256": "2ac31abe7851b03aec7edef2c3a6437e9703d1e06de85d079e60563813c90635",
+            "remote_sha256": "1e92f1f5e77d53b0a2d9a6ed2a84fd6aaa245976dbd57596490986423fceb5f8"
+        },
+        {
+            "name": "lotharihoe_simspawnoverhaul.ts4script",
+            "local_file": "lotharihoe_simspawnoverhaul.ts4script",
+            "source_type": "generic_web",
+            "install_folder": "MOD Sim Spawn Overhaul",
+            "pinned_page_url": "https://www.curseforge.com/sims4/mods/sim-spawn-overhaul",
+            "current_version": "v3.0.3",
+            "installed_asset_name": "lotharihoe_simspawnoverhaul.zip",
+            "local_file_size": 26731,
+            "local_file_mtime": 1794637826,
+            "local_file_sha256": "1e92f1f5e77d53b0a2d9a6ed2a84fd6aaa245976dbd57596490986423fceb5f8",
+            "remote_sha256": "1e92f1f5e77d53b0a2d9a6ed2a84fd6aaa245976dbd57596490986423fceb5f8"
+        },
+        {
+            "name": "UI_Cheats_Extension.package",
+            "local_file": "UI_Cheats_Extension.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD UI Cheats Extension",
+            "pinned_page_url": "https://www.patreon.com/weerbesu/posts/ui-cheats-v1-59-26240068",
+            "current_version": "v1.59.1",
+            "installed_asset_name": "UI_Cheats_Extension_v1.59.1.zip",
+            "local_file_size": 15388976,
+            "local_file_mtime": 1794637832,
+            "local_file_sha256": "95d177c7ceed605474983c5affdc1eda7a097a5b37148419c2c33fd746b69d94",
+            "remote_sha256": "8fd48f0798fdcb6a2e6a6a772bdc4bf82cb15837048cd183f567bb20c601fb7b"
+        },
+        {
+            "name": "UI_Cheats_Extension_Scripts.ts4script",
+            "local_file": "UI_Cheats_Extension_Scripts.ts4script",
+            "source_type": "generic_web",
+            "install_folder": "MOD UI Cheats Extension",
+            "pinned_page_url": "https://www.patreon.com/weerbesu/posts/ui-cheats-v1-59-26240068",
+            "current_version": "v1.59.1",
+            "installed_asset_name": "UI_Cheats_Extension_v1.59.1.zip",
+            "local_file_size": 36009,
+            "local_file_mtime": 1794637832,
+            "local_file_sha256": "8fd48f0798fdcb6a2e6a6a772bdc4bf82cb15837048cd183f567bb20c601fb7b",
+            "remote_sha256": "8fd48f0798fdcb6a2e6a6a772bdc4bf82cb15837048cd183f567bb20c601fb7b"
+        },
+        {
+            "name": "Cumshine.package",
+            "local_file": "Cumshine.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD Cumshine",
+            "pinned_page_url": "https://wicked.cc/mods/spent/cumshine/",
+            "current_version": "2026.10.23",
+            "installed_asset_name": "Cumshine Free Oct_23_2026.zip",
+            "local_file_size": 3553133,
+            "local_file_mtime": 1794637774,
+            "local_file_sha256": "ce67b354075f268261b76f95c16d681bc7624e7347f58fcf02f735d7f5ef878e",
+            "remote_sha256": "cc1aa3fa71116a6dabb24c815be5ede3c024635307c860454a22388080f6742b"
+        },
+        {
+            "name": "Cumshine.ts4script",
+            "local_file": "Cumshine.ts4script",
+            "source_type": "generic_web",
+            "install_folder": "MOD Cumshine",
+            "pinned_page_url": "https://wicked.cc/mods/spent/cumshine/",
+            "current_version": "2026.10.23",
+            "installed_asset_name": "Cumshine Free Oct_23_2026.zip",
+            "local_file_size": 1800,
+            "local_file_mtime": 1794637774,
+            "local_file_sha256": "cc1aa3fa71116a6dabb24c815be5ede3c024635307c860454a22388080f6742b",
+            "remote_sha256": "cc1aa3fa71116a6dabb24c815be5ede3c024635307c860454a22388080f6742b"
+        },
+        {
+            "name": "Tmex-ModGuard.ts4script",
+            "local_file": "Tmex-ModGuard.ts4script",
+            "source_type": "generic_web",
+            "install_folder": "MOD",
+            "pinned_page_url": "https://www.patreon.com/TwistedMexi/posts/modguard-mod-v1-98126153",
+            "current_version": "v1.5",
+            "installed_asset_name": "TwistedMexi's ModGuard v1.5 Official.zip",
+            "local_file_size": 12572,
+            "local_file_mtime": 1709183648,
+            "local_file_sha256": "e32d9417d753c1b09fa8bd4429fb69480557cdf8453114e9f7e005b635d8e0ba",
+            "remote_sha256": "e32d9417d753c1b09fa8bd4429fb69480557cdf8453114e9f7e005b635d8e0ba"
+        },
+        {
+            "name": "simkatu_mirrorphoto_phone.package",
+            "local_file": "simkatu_mirrorphoto_phone.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/mirror-selfie-146833653",
+            "current_version": "2026.08.31",
+            "installed_asset_name": "simkatu_mirrorphoto_phone.package",
+            "local_file_size": 353500,
+            "local_file_mtime": 1796217264,
+            "local_file_sha256": "36635c7aa5f1210132f290ba4647a8f32180579852d95883ceda7f47f00e15d6",
+            "remote_sha256": "36635c7aa5f1210132f290ba4647a8f32180579852d95883ceda7f47f00e15d6"
+        },
+        {
+            "name": "simkatu_nap_with_child.package",
+            "local_file": "simkatu_nap_with_child.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/take-nap-with-171262356",
+            "current_version": "2026.10.02",
+            "installed_asset_name": "simkatu_nap_with_child.package",
+            "local_file_size": 432498,
+            "local_file_mtime": 1796217512,
+            "local_file_sha256": "9305da5c313900d91de695c93f465ccdac8fe8061186b65d2535a440b5da3545",
+            "remote_sha256": "9305da5c313900d91de695c93f465ccdac8fe8061186b65d2535a440b5da3545"
+        },
+        {
+            "name": "simkatu_selfcare_addon_purchaseFromComputer.package",
+            "local_file": "simkatu_selfcare_addon_purchaseFromComputer.package",
+            "source_type": "generic_web",
+            "install_folder": "MOD\\simkatu",
+            "pinned_page_url": "https://www.patreon.com/simkatu/posts/wash-face-and-159477437",
+            "current_version": "2026.08.31",
+            "installed_asset_name": "simkatu_selfcare_addon_purchaseFromComputer.package",
+            "local_file_size": 5852,
+            "local_file_mtime": 1796217210,
+            "local_file_sha256": "be319cea2b604034507f48958fe5c57bf5bdbaddd3eee3fafe2eb2d6bf162dba",
+            "remote_sha256": "be319cea2b604034507f48958fe5c57bf5bdbaddd3eee3fafe2eb2d6bf162dba"
+        },
+        {
+            "name": "WW_AWSOMEanimation_Animations.package",
+            "local_file": "WW_AWSOMEanimation_Animations.package",
+            "source_type": "generic_web",
+            "install_folder": "POSE\\WW Animation\\AWSOME 261101L",
+            "pinned_page_url": "https://www.patreon.com/awsome1/posts/awsomeanimation-161337996",
+            "current_version": "Patreon (2026.12.01)",
+            "installed_asset_name": "WW_AWSOMEanimation_Animations.package",
+            "local_file_size": 28964065,
+            "local_file_mtime": 1796085830,
+            "local_file_sha256": "76ef2f638f43cd212cf11091e72ad9045eb5beb3d8b0c7b7d412fafa138e2821",
+            "remote_sha256": "76ef2f638f43cd212cf11091e72ad9045eb5beb3d8b0c7b7d412fafa138e2821"
         }
     ]
 }

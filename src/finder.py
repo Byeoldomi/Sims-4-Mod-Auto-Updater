@@ -12,6 +12,7 @@ import re
 import struct
 import threading
 import time
+import unicodedata
 import urllib.parse
 import zipfile
 import zlib
@@ -23,6 +24,7 @@ from requests.structures import CaseInsensitiveDict
 from src.utils import (
     NetworkSecurityError,
     SafeHttpsSession,
+    collapse_dotted_acronyms,
     is_auxiliary_non_mod_archive,
     is_valid_https_url,
     log_security_warning,
@@ -376,6 +378,25 @@ KNOWN_CATALOG = [
         "mod_title": "Twister Game Mod",
         "override_mod_title": True,
         "version": "0.2.3",
+        "requires_option_modal": True,
+        "option_modal_prompt": "본체 모드는 필수 설치되며, 아래 세부 옵션 파일(Twister Mat, Twister Box)은 원하는 항목만 선택해 함께 다운로드할 수 있습니다.",
+        "option_presets": [
+            {
+                "file_name": "[UTOPYA] Twister Mod 0.2.3.package",
+                "label": "Twister Game Mod 본체 (v0.2.3 · 필수)",
+                "description": "[UTOPYA] Twister Mod 0.2.3.package (트위스터 게임 모드 본체)",
+            },
+        ],
+        "optional_addons": [
+            {
+                "file_name": "[UTOPYA] Twister Mat 0.2.1.package",
+                "label": "Twister Mat (v0.2.1 · 선택)",
+            },
+            {
+                "file_name": "[UTOPYA] Twister Box.package",
+                "label": "Twister Box (선택)",
+            },
+        ],
         "links": [
             ("Patreon (공식)", "Twister Game Mod 0.2.3 | UTOPYA", "https://www.patreon.com/UTOPYA_cc/posts/twister-mod-158968693"),
             ("Patreon 채널", "UTOPYA Official Patreon", "https://www.patreon.com/UTOPYA_cc")
@@ -472,7 +493,7 @@ KNOWN_CATALOG = [
         "creator": "LittleMsSam",
         "mod_title": "Heat Up Leftovers",
         "override_mod_title": True,
-        "version": "2026.11.07",
+        "version": "2026.12.02",
         "links": [
             ("CurseForge (공식)", "Heat Up Leftovers | LittleMsSam", "https://www.curseforge.com/sims4/mods/heat-up-leftovers")
         ]
@@ -579,7 +600,7 @@ KNOWN_CATALOG = [
         "creator": "LittleMsSam",
         "mod_title": "Better Nanny (Second Nanny & more)",
         "override_mod_title": True,
-        "version": "2026.09.23",
+        "version": "2026.12.02",
         "links": [
             ("CurseForge (공식)", "Better Nanny (Second Nanny & more) | LittleMsSam", "https://www.curseforge.com/sims4/mods/better-nanny-second-nanny-more")
         ]
@@ -759,7 +780,7 @@ KNOWN_CATALOG = [
         "creator": "Tanky",
         "mod_title": "Martial Arts Mod",
         "override_mod_title": True,
-        "version": "2026.06.24",
+        "version": "2.1",
         "links": [
             ("Patreon (공식)", "Martial Arts Mod | Tanky", "https://www.patreon.com/TankyFix/posts/martial-arts-mod-124737889"),
             ("Patreon 채널", "Tanky Official Patreon", "https://www.patreon.com/TankyFix")
@@ -1997,7 +2018,7 @@ KNOWN_CATALOG = [
         "name": "Sims 4 AI Chat BYOK Addon",
         "creator": "lvl2032",
         "mod_title": "Sims 4 AI Chat BYOK Addon",
-        "version": "2.6.1 (핫픽스)",
+        "version": "2.7.0 (핫픽스)",
         "links": [
             ("제작자 공식 사이트", "S4m AI Chat BYOK 공식 배포 페이지", "https://s4m-byok.prmptplus.chatgpt.site/")
         ]
@@ -2007,10 +2028,11 @@ KNOWN_CATALOG = [
         "name": "Sims 4 AI Chat",
         "creator": "VirtualConsciousnessLabs",
         "mod_title": "Sims 4 AI Chat",
-        "version": "2.6.1",
+        "version": "2.7.0",
         "links": [
-            ("제작자 공식 사이트", "Sims 4 AI Chat v2.6.1 | Virtual Consciousness Labs", "https://sims4ai.virtualconscious.com/#install"),
-            ("Patreon 채널", "Virtual Consciousness Labs Official Patreon", "https://www.patreon.com/VirtualConsciousnessLabs")
+            ("Patreon (공식)", "Sims 4 AI Chat v2.7.0 | Virtual Consciousness Labs", "https://www.patreon.com/VirtualConsciousnessLabs/posts/sims-4-ai-chat-7-176800423"),
+            ("제작자 공식 사이트", "Sims 4 AI Chat v2.7.0 | Virtual Consciousness Labs", "https://sims4ai.virtualconscious.com/#install"),
+            ("Patreon 채널", "Virtual Consciousness Labs Official Patreon", "https://www.patreon.com/VirtualConsciousnessLabs"),
         ]
     },
     {
@@ -2018,10 +2040,10 @@ KNOWN_CATALOG = [
         "name": "Males Interactions",
         "creator": "Khlas",
         "mod_title": "Males Interactions",
-        "version": "1.91",
+        "version": "2.0",
         "is_early_access": True,
         "links": [
-            ("Patreon (선배포)", "KMI 1.91 + WW anims + others | Khlas", "https://www.patreon.com/khlas/posts/kmi-1-91-ww-164160544"),
+            ("Patreon (선배포)", "KMI 2.0 + WW anims + others | Khlas", "https://www.patreon.com/khlas/posts/kmi-2-0-ww-anims-176644523"),
             ("Patreon 채널", "Khlas Official Patreon", "https://www.patreon.com/khlas")
         ]
     },
@@ -2031,9 +2053,31 @@ KNOWN_CATALOG = [
         "creator": "Skarrd",
         "mod_title": "Perverted Expansion Pack",
         "version": "3.0.1",
+        "requires_option_modal": True,
+        "option_modal_mode": "pep_channel",
+        "option_modal_prompt": "Perverted Expansion Pack 배포 버전을 선택해 주세요. (무료 버전 v3.0.1 자동 업데이트 / 선배포 버전 v4.8.0 수동 확인)",
+        "option_presets": [
+            {
+                "file_name": "pep_channel:free",
+                "channel": "free",
+                "label": "무료 버전 (LoversLab v3.0.1 · 자동 업데이트)",
+                "description": "공식 무료 공개 배포판(v3.0.1) 기준으로 버전을 비교하고 자동 업데이트를 활성화합니다.",
+            },
+            {
+                "file_name": "pep_channel:paid",
+                "channel": "paid",
+                "label": "선배포 버전 (v4.8.0 · 수동 확인)",
+                "description": "선배포 버전(v4.8.0) 기준으로 자동 다운로드를 실행하지 않고 '수동 확인' 상태를 유지합니다.",
+            },
+        ],
+        "release_notes": "Perverted Expansion Pack 무료 공개 배포판(v3.0.1) · 자동 업데이트 지원",
         "links": [
             ("LoversLab (공식)", "Skarrd's Perverted Expansion Pack | Skarrd", "https://www.loverslab.com/files/file/24771-skarrds-perverted-expansion-pack/")
-        ]
+        ],
+        "paid_version": "4.8.0",
+        "paid_links": [
+            ("공식 페이지 (선배포)", "Skarrd's Perverted Expansion Pack v4.8.0 | Skarrd", "https://www.loverslab.com/files/file/24771-skarrds-perverted-expansion-pack/")
+        ],
     },
     {
         "keywords": ["cumshine", "spent_cumshine"],
@@ -2131,7 +2175,7 @@ KNOWN_CATALOG = [
             ("Patreon (선배포)", "[Early Access] RPO v3 - Debuting \"Extra Opinions\" & Heavy Duty background changes | Lumpinou", "https://www.patreon.com/lumpinou/posts/early-access-rpo-174694816"),
             ("Patreon 채널", "Lumpinou Official Patreon", "https://www.patreon.com/lumpinou")
         ],
-        "free_version": "2.986",
+        "free_version": "3",
         "free_links": [
             ("Patreon (무료 공개)", "[Mod] Relationship & Pregnancy Overhaul, ALL-FILES-IN-ONE-CLICK | Lumpinou", "https://www.patreon.com/lumpinou/posts/mod-relationship-75983577"),
             ("Patreon 채널", "Lumpinou Official Patreon", "https://www.patreon.com/lumpinou")
@@ -3022,6 +3066,45 @@ KNOWN_CATALOG = [
         ]
     },
     {
+        "keywords": [
+            "tmex-tool.ts4script",
+            "tmex-tool.package",
+            "tmex-t.o.o.l",
+            "tmex-tool",
+            "tmex_tool",
+            "tmex tool",
+            "t.o.o.l",
+            "부밖사이",
+            "takes objects off lot",
+        ],
+        "name": "T.O.O.L",
+        "creator": "TwistedMexi",
+        "mod_title": "T.O.O.L (부밖사이)",
+        "override_mod_title": True,
+        "version": "3.2",
+        "links": [
+            ("Patreon (공식)", "T.O.O.L v3.2 | TwistedMexi", "https://www.patreon.com/TwistedMexi/posts/tool-v3-2-patch-144306626"),
+            ("CurseForge (공식)", "T.O.O.L | TwistedMexi", "https://www.curseforge.com/sims4/mods/t-o-o-l"),
+        ]
+    },
+    {
+        "keywords": [
+            "tmex-allscenarios.ts4script",
+            "tmex-allscenarios.package",
+            "tmex-allscenarios",
+            "tmex_allscenarios",
+            "allscenarios",
+            "all scenarios",
+        ],
+        "name": "All Scenarios",
+        "creator": "TwistedMexi",
+        "mod_title": "All Scenarios",
+        "version": "",
+        "links": [
+            ("Patreon (공식)", "All Scenarios | TwistedMexi", "https://www.patreon.com/TwistedMexi/posts/all-scenarios-v3-127164163")
+        ]
+    },
+    {
         "keywords": ["walkingbounce.package", "walkingbounce", "walking bounce", "walking bounces", "bouncing sims 4"],
         "name": "Walking Bounce",
         "creator": "Bouncing Sims 4",
@@ -3270,6 +3353,7 @@ KNOWN_CATALOG = [
         "keywords": [
             "sorter.package",
             "sorter.ts4script",
+            "sorterv21.1",
             "sorterv21",
             "sorterv20",
             "sorterv19",
@@ -3282,9 +3366,9 @@ KNOWN_CATALOG = [
         "creator": "바람별",
         "mod_title": "파이 메뉴 정렬 모드",
         "override_mod_title": True,
-        "version": "V21",
+        "version": "",
         "links": [
-            ("네이버 블로그 (무료)", "V21 파이 메뉴 정렬 모드 | 바람별", "https://blog.naver.com/wwwindystar/222905723480")
+            ("네이버 블로그 (무료)", "V21.1 파이 메뉴 정렬 모드 | 바람별", "https://blog.naver.com/wwwindystar/222905723480")
         ]
     },
     {
@@ -3301,58 +3385,6 @@ KNOWN_CATALOG = [
         "version": "2026.06.05",
         "links": [
             ("네이버 블로그 (무료)", "호불호 수정 모드 (2026.06.05) | 바람별", "https://blog.naver.com/wwwindystar/222905723480")
-        ]
-    },
-    {
-        "keywords": ["!wamtik-v97.9r-ff", "_wamtik-v97.9r-ff", "wamtik-v97.9r-ff", "!wamtik-v97.8r-ff", "_wamtik-v97.8r-ff", "wamtik-v97.8r-ff"],
-        "name": "!WAMTIK-V97.9R-FF",
-        "creator": "바람별",
-        "mod_title": "바람별 공식 한글화 모드 빨간맛 (성씨-이름 FF)",
-        "version": "V97.9R",
-        "release_notes": "바람별 공식 한글화 모드 공개버전 빨간맛 · 풀네임 성씨-이름(FF) 표시 버전 (Patreon 무료 공개)",
-        "links": [
-            ("Patreon (공식)", "통합한글화모음 V97.9R | 바람별 ZIMS", "https://www.patreon.com/wwindystarZIMS/posts/tonghabhangeulhw-58263282"),
-            ("Postype", "바람별의 포스타입 (Postype)", "https://www.postype.com/@wwwindystar"),
-            ("네이버 블로그", "바람별의 심즈 4 네이버 블로그", "https://blog.naver.com/wwwindystar")
-        ]
-    },
-    {
-        "keywords": ["!wamtik-v97.9r", "_wamtik-v97.9r", "wamtik-v97.9r", "!wamtik-v97.8r", "_wamtik-v97.8r", "wamtik-v97.8r"],
-        "name": "!WAMTIK-V97.9R",
-        "creator": "바람별",
-        "mod_title": "바람별 공식 한글화 모드 빨간맛",
-        "version": "V97.9R",
-        "release_notes": "바람별 공식 한글화 모드 공개버전 빨간맛 · 기본 이름 표시 버전 (Patreon 무료 공개)",
-        "links": [
-            ("Patreon (공식)", "통합한글화모음 V97.9R | 바람별 ZIMS", "https://www.patreon.com/wwindystarZIMS/posts/tonghabhangeulhw-58263282"),
-            ("Postype", "바람별의 포스타입 (Postype)", "https://www.postype.com/@wwwindystar"),
-            ("네이버 블로그", "바람별의 심즈 4 네이버 블로그", "https://blog.naver.com/wwwindystar")
-        ]
-    },
-    {
-        "keywords": ["!wamtik-v97.9-ff", "_wamtik-v97.9-ff", "wamtik-v97.9-ff", "!wamtik-v97.8-ff", "_wamtik-v97.8-ff", "wamtik-v97.8-ff"],
-        "name": "!WAMTIK-V97.9-FF",
-        "creator": "바람별",
-        "mod_title": "바람별 공식 한글화 모드 (성씨-이름 FF)",
-        "version": "V97.9",
-        "release_notes": "바람별 공식 한글화 모드 · 풀네임 성씨-이름(FF) 표시 버전 (네이버 블로그 무료 공개)",
-        "links": [
-            ("네이버 블로그 참고 (무료)", "바람별 심즈 4 공식 한글화 모드", "https://blog.naver.com/wwwindystar/220460594769"),
-            ("Postype", "바람별의 포스타입 (Postype)", "https://www.postype.com/@wwwindystar"),
-            ("Patreon (선배포)", "바람별 ZIMS 통합 한글화 (Patreon)", "https://www.patreon.com/cw/wwindystarZIMS")
-        ]
-    },
-    {
-        "keywords": ["!wamtik-v97.9", "_wamtik-v97.9", "wamtik-v97.9", "!wamtik-v97.8", "_wamtik-v97.8", "wamtik-v97.8"],
-        "name": "!WAMTIK-V97.9",
-        "creator": "바람별",
-        "mod_title": "바람별 공식 한글화 모드",
-        "version": "V97.9",
-        "release_notes": "바람별 공식 한글화 모드 · 기본 이름 표시 버전 (네이버 블로그 무료 공개)",
-        "links": [
-            ("네이버 블로그 참고 (무료)", "바람별 심즈 4 공식 한글화 모드", "https://blog.naver.com/wwwindystar/220460594769"),
-            ("Postype", "바람별의 포스타입 (Postype)", "https://www.postype.com/@wwwindystar"),
-            ("Patreon (선배포)", "바람별 ZIMS 통합 한글화 (Patreon)", "https://www.patreon.com/cw/wwindystarZIMS")
         ]
     },
     {
@@ -3412,11 +3444,63 @@ KNOWN_CATALOG = [
         ]
     },
     {
-        "keywords": ["!wamtik-v98g10-ff", "_wamtik-v98g10-ff", "wamtik-v98g10-ff", "!wamtik-v98g8-ff", "_wamtik-v98g8-ff", "wamtik-v98g8-ff"],
-        "name": "!WAMTIK-V98G10-FF",
+        "keywords": ["!wamtik-v98rb-ff", "_wamtik-v98rb-ff", "wamtik-v98rb-ff", "!wamtik-v97.9r-ff", "_wamtik-v97.9r-ff", "wamtik-v97.9r-ff", "!wamtik-v97.8r-ff", "_wamtik-v97.8r-ff", "wamtik-v97.8r-ff"],
+        "name": "!WAMTIK-V98Rb-FF",
+        "creator": "바람별",
+        "mod_title": "바람별 공식 한글화 모드 빨간맛 (성씨-이름 FF)",
+        "version": "V98Rb",
+        "release_notes": "바람별 공식 한글화 모드 공개버전 빨간맛 · 풀네임 성씨-이름(FF) 표시 버전 (Patreon 무료 공개)",
+        "links": [
+            ("Patreon (공식)", "통합한글화모음 V98Rb | 바람별 ZIMS", "https://www.patreon.com/wwindystarZIMS/posts/tonghabhangeulhw-58263282"),
+            ("Postype", "바람별의 포스타입 (Postype)", "https://www.postype.com/@wwwindystar"),
+            ("네이버 블로그", "바람별의 심즈 4 네이버 블로그", "https://blog.naver.com/wwwindystar")
+        ]
+    },
+    {
+        "keywords": ["!wamtik-v98rb", "_wamtik-v98rb", "wamtik-v98rb", "!wamtik-v97.9r", "_wamtik-v97.9r", "wamtik-v97.9r", "!wamtik-v97.8r", "_wamtik-v97.8r", "wamtik-v97.8r"],
+        "name": "!WAMTIK-V98Rb",
+        "creator": "바람별",
+        "mod_title": "바람별 공식 한글화 모드 빨간맛",
+        "version": "V98Rb",
+        "release_notes": "바람별 공식 한글화 모드 공개버전 빨간맛 · 기본 이름 표시 버전 (Patreon 무료 공개)",
+        "links": [
+            ("Patreon (공식)", "통합한글화모음 V98Rb | 바람별 ZIMS", "https://www.patreon.com/wwindystarZIMS/posts/tonghabhangeulhw-58263282"),
+            ("Postype", "바람별의 포스타입 (Postype)", "https://www.postype.com/@wwwindystar"),
+            ("네이버 블로그", "바람별의 심즈 4 네이버 블로그", "https://blog.naver.com/wwwindystar")
+        ]
+    },
+    {
+        "keywords": ["!wamtik-v98a-ff", "_wamtik-v98a-ff", "wamtik-v98a-ff", "!wamtik-v97.9-ff", "_wamtik-v97.9-ff", "wamtik-v97.9-ff", "!wamtik-v97.8-ff", "_wamtik-v97.8-ff", "wamtik-v97.8-ff"],
+        "name": "!WAMTIK-V98a-FF",
+        "creator": "바람별",
+        "mod_title": "바람별 공식 한글화 모드 (성씨-이름 FF)",
+        "version": "V98a",
+        "release_notes": "바람별 공식 한글화 모드 · 풀네임 성씨-이름(FF) 표시 버전 (네이버 블로그 무료 공개)",
+        "links": [
+            ("네이버 블로그 참고 (무료)", "바람별 심즈 4 공식 한글화 모드", "https://blog.naver.com/wwwindystar/220460594769"),
+            ("Postype", "바람별의 포스타입 (Postype)", "https://www.postype.com/@wwwindystar"),
+            ("Patreon (선배포)", "바람별 ZIMS 통합 한글화 (Patreon)", "https://www.patreon.com/cw/wwindystarZIMS")
+        ]
+    },
+    {
+        "keywords": ["!wamtik-v98a", "_wamtik-v98a", "wamtik-v98a", "!wamtik-v97.9", "_wamtik-v97.9", "wamtik-v97.9", "!wamtik-v97.8", "_wamtik-v97.8", "wamtik-v97.8"],
+        "name": "!WAMTIK-V98a",
+        "creator": "바람별",
+        "mod_title": "바람별 공식 한글화 모드",
+        "version": "V98a",
+        "release_notes": "바람별 공식 한글화 모드 · 기본 이름 표시 버전 (네이버 블로그 무료 공개)",
+        "links": [
+            ("네이버 블로그 참고 (무료)", "바람별 심즈 4 공식 한글화 모드", "https://blog.naver.com/wwwindystar/220460594769"),
+            ("Postype", "바람별의 포스타입 (Postype)", "https://www.postype.com/@wwwindystar"),
+            ("Patreon (선배포)", "바람별 ZIMS 통합 한글화 (Patreon)", "https://www.patreon.com/cw/wwindystarZIMS")
+        ]
+    },
+    {
+        "keywords": ["!wamtik-v99g0a-ff", "_wamtik-v99g0a-ff", "wamtik-v99g0a-ff", "!wamtik-v98g10-ff", "_wamtik-v98g10-ff", "wamtik-v98g10-ff", "!wamtik-v98g8-ff", "_wamtik-v98g8-ff", "wamtik-v98g8-ff"],
+        "name": "!WAMTIK-V99G0a-FF",
         "creator": "바람별",
         "mod_title": "바람별 한글화 모드 (성씨-이름 FF)",
-        "version": "V98G10",
+        "version": "V99G0a",
         "is_early_access": True,
         "release_notes": "선배포모드 번역이 추가되는 광역후원자 버전 · 풀네임 성씨-이름(FF) 표시 (수동 다운로드 안내)",
         "links": [
@@ -3426,17 +3510,1026 @@ KNOWN_CATALOG = [
         ]
     },
     {
-        "keywords": ["!wamtik-v98g10", "_wamtik-v98g10", "wamtik-v98g10", "!wamtik-v98g8", "_wamtik-v98g8", "wamtik-v98g8", "wamtik", "바람별", "바람별한글화"],
-        "name": "!WAMTIK-V98G10",
+        "keywords": ["!wamtik-v99g0a", "_wamtik-v99g0a", "wamtik-v99g0a", "!wamtik-v98g10", "_wamtik-v98g10", "wamtik-v98g10", "!wamtik-v98g8", "_wamtik-v98g8", "wamtik-v98g8", "wamtik", "바람별", "바람별한글화"],
+        "name": "!WAMTIK-V99G0a",
         "creator": "바람별",
         "mod_title": "바람별 한글화 모드",
-        "version": "V98G10",
+        "version": "V99G0a",
         "is_early_access": True,
         "release_notes": "선배포모드 번역이 추가되는 광역후원자 버전 (수동 다운로드 안내)",
         "links": [
             ("Patreon (선배포)", "바람별 ZIMS 통합 한글화 (Patreon)", "https://www.patreon.com/cw/wwindystarZIMS"),
             ("Postype", "바람별의 포스타입 (Postype)", "https://www.postype.com/@wwwindystar"),
             ("네이버 블로그", "바람별의 심즈 4 네이버 블로그", "https://blog.naver.com/wwwindystar")
+        ]
+    },
+    {
+        "keywords": [
+            "claudiasharon_grabicecreamfridge.package",
+            "claudiasharon_garnishandtop_fridge_icecream-optional.package",
+            "claudiasharon_grabicecreamfromfridge.zip",
+            "grabicecreamfridge",
+            "grabicecreamfromfridge",
+            "grab ice cream from fridge",
+            "grab_ice_cream_from_fridge",
+            "garnishandtop_fridge_icecream",
+        ],
+        "name": "Grab Ice Cream From Fridge",
+        "creator": "ClaudiaSharon",
+        "mod_title": "Grab Ice Cream From Fridge",
+        "override_mod_title": True,
+        "version": "2024.07.12",
+        "requires_option_modal": True,
+        "option_modal_prompt": "본체 모드는 필수 설치되며, 아래 세부 옵션 파일(Garnish & Top)은 원하는 경우 선택해 함께 설치할 수 있습니다.",
+        "option_presets": [
+            {
+                "file_name": "ClaudiaSharon_GrabIceCreamFridge.package",
+                "label": "Grab Ice Cream From Fridge 본체 (필수)",
+                "description": "ClaudiaSharon_GrabIceCreamFridge.package",
+            },
+        ],
+        "optional_addons": [
+            {
+                "file_name": "ClaudiaSharon_GarnishAndTop_Fridge_IceCream-OPTIONAL.package",
+                "label": "Garnish & Top Fridge Ice Cream (선택)",
+            },
+        ],
+        "links": [
+            ("Patreon (공식)", "Grab Ice Cream From Fridge | ClaudiaSharon", "https://www.patreon.com/ClaudiaSharon/posts/grab-ice-cream-69511617"),
+            ("Patreon 채널", "ClaudiaSharon Official Patreon", "https://www.patreon.com/ClaudiaSharon"),
+        ],
+    },
+    {
+        "keywords": [
+            "disl_rsm_interactintightspaces.package",
+            "disl_rsm_interactintightspaces",
+            "interactintightspaces",
+            "interact in tight spaces",
+            "interact_in_tight_spaces",
+        ],
+        "name": "Interact in Tight Spaces",
+        "creator": "Down-In-Simsland",
+        "mod_title": "Interact in Tight Spaces",
+        "override_mod_title": True,
+        "version": "2026.09.30",
+        "links": [
+            ("SimFileShare", "DISL_RSM_InteractInTightSpaces | Down-In-Simsland", "https://www.simfileshare.net/download/5171006/")
+        ]
+    },
+    {
+        "keywords": [
+            "disl_rsm_photography_instantphotophone.package",
+            "disl_rsm_photography_overridezoomsize.ts4script",
+            "disl_rsm_photography.zip",
+            "disl_rsm_photography",
+            "photography improvements",
+            "photography_improvements",
+        ],
+        "name": "Photography Improvements",
+        "creator": "Down-In-Simsland",
+        "mod_title": "Photography Improvements",
+        "override_mod_title": True,
+        "version": "2025.02.26",
+        "links": [
+            ("SimFileShare", "DISL_RSM_Photography | Down-In-Simsland", "https://www.simfileshare.net/download/5177087/")
+        ]
+    },
+    {
+        "keywords": [
+            "disl_rsm_backgroundscupidcorner.package",
+            "disl_rsm_backgroundscupidcorner",
+            "backgroundscupidcorner",
+            "background replacements for cupid corner",
+            "background_replacements_for_cupid_corner",
+        ],
+        "name": "Background Replacements for Cupid Corner",
+        "creator": "Down-In-Simsland",
+        "mod_title": "Background Replacements for Cupid Corner",
+        "override_mod_title": True,
+        "version": "2025.02.26",
+        "links": [
+            ("SimFileShare", "DISL_RSM_BackgroundsCupidCorner | Down-In-Simsland", "https://www.simfileshare.net/download/4894564/")
+        ]
+    },
+    {
+        "keywords": [
+            "disl_rsm_shorterteens.package",
+            "disl_rsm_shorterteens.ts4script",
+            "disl_rsm_shorterteens.zip",
+            "disl_rsm_shorterteens",
+            "shorter teens",
+            "shorter_teens",
+        ],
+        "name": "Shorter Teens",
+        "creator": "Down-In-Simsland",
+        "mod_title": "Shorter Teens",
+        "override_mod_title": True,
+        "version": "2025.02.26",
+        "links": [
+            ("SimFileShare", "DISL_RSM_ShorterTeens | Down-In-Simsland", "https://www.simfileshare.net/download/5174570/")
+        ]
+    },
+    {
+        "keywords": [
+            "disl_rsm_functionallovestruckweights.package",
+            "disl_rsm_functionallovestruckweights",
+            "functionallovestruckweights",
+            "functional lovestruck weights",
+            "functional_lovestruck_weights",
+        ],
+        "name": "Functional Lovestruck Weights",
+        "creator": "Down-In-Simsland",
+        "mod_title": "Functional Lovestruck Weights",
+        "override_mod_title": True,
+        "version": "2026.04.06",
+        "links": [
+            ("SimFileShare", "DISL_RSM_FunctionalLoveStruckWeights | Down-In-Simsland", "https://www.simfileshare.net/download/5952043/")
+        ]
+    },
+    {
+        "keywords": [
+            "disl_rsm_multifunctionalobjects_towels.package",
+            "disl_rsm_multifunctionalobjects_towels",
+            "multifunctionalobjects_towels",
+            "multifunctional objects - towels",
+            "multifunctional_objects_towels",
+        ],
+        "name": "Multifunctional Objects - Towels",
+        "creator": "Down-In-Simsland",
+        "mod_title": "Multifunctional Objects - Towels",
+        "override_mod_title": True,
+        "version": "2026.02.14",
+        "links": [
+            ("SimFileShare", "DISL_RSM_MultifunctionalObjects_Towels | Down-In-Simsland", "https://www.simfileshare.net/download/5284463/")
+        ]
+    },
+    {
+        "keywords": [
+            "disl_rsm_multifunctionalobjects_gametable.package",
+            "disl_rsm_multifunctionalobjects_gametable",
+            "multifunctionalobjects_gametable",
+            "multifunctional objects - game tables",
+            "multifunctional_objects_game_tables",
+        ],
+        "name": "Multifunctional Objects - Game Tables",
+        "creator": "Down-In-Simsland",
+        "mod_title": "Multifunctional Objects - Game Tables",
+        "override_mod_title": True,
+        "version": "2026.02.14",
+        "links": [
+            ("SimFileShare", "DISL_RSM_MultifunctionalObjects_GameTable | Down-In-Simsland", "https://www.simfileshare.net/download/5284465/")
+        ]
+    },
+    {
+        "keywords": [
+            "disl_rsm_multifunctionalobjects_podiums.package",
+            "disl_rsm_multifunctionalobjects_podiums",
+            "multifunctionalobjects_podiums",
+            "multifunctional objects - podiums",
+            "multifunctional_objects_podiums",
+        ],
+        "name": "Multifunctional Objects - Podiums",
+        "creator": "Down-In-Simsland",
+        "mod_title": "Multifunctional Objects - Podiums",
+        "override_mod_title": True,
+        "version": "2026.02.14",
+        "links": [
+            ("SimFileShare", "DISL_RSM_MultifunctionalObjects_Podiums | Down-In-Simsland", "https://www.simfileshare.net/download/5284462/")
+        ]
+    },
+    {
+        "keywords": [
+            "disl_rsm_multifunctionalobjects_carvingcandlewoodwork.package",
+            "disl_rsm_multifunctionalobjects_carvingcandlewoodwork",
+            "multifunctionalobjects_carvingcandlewoodwork",
+            "carvingcandlewoodwork",
+            "multifunctional objects - woodworking",
+            "multifunctional_objects_woodworking",
+        ],
+        "name": "Multifunctional Objects - Woodworking",
+        "creator": "Down-In-Simsland",
+        "mod_title": "Multifunctional Objects - Woodworking",
+        "override_mod_title": True,
+        "version": "2026.02.14",
+        "links": [
+            ("SimFileShare", "DISL_RSM_MultifunctionalObjects_CarvingCandleWoodwork | Down-In-Simsland", "https://www.simfileshare.net/download/5323564/")
+        ]
+    },
+    {
+        "keywords": [
+            "disl_rsm_moreromantichugs.package",
+            "disl_rsm_moreromantichugs",
+            "moreromantichugs",
+            "new romantic hugs",
+            "new_romantic_hugs",
+        ],
+        "name": "New Romantic Hugs",
+        "creator": "Down-In-Simsland",
+        "mod_title": "New Romantic Hugs",
+        "override_mod_title": True,
+        "version": "2026.07.27",
+        "links": [
+            ("SimFileShare", "DISL_RSM_MoreRomanticHugs | Down-In-Simsland", "https://www.simfileshare.net/download/5317556/")
+        ]
+    },
+    {
+        "keywords": [
+            "disl_rsm_lessannoyances.package",
+            "disl_rsm_lessannoyances",
+            "lessannoyances",
+            "less annoyances",
+            "less_annoyances",
+        ],
+        "name": "Less Annoyances",
+        "creator": "Down-In-Simsland",
+        "mod_title": "Less Annoyances",
+        "override_mod_title": True,
+        "version": "2026.09.30",
+        "links": [
+            ("SimFileShare", "DISL_RSM_LessAnnoyances | Down-In-Simsland", "https://www.simfileshare.net/download/5404931/")
+        ]
+    },
+    {
+        "keywords": [
+            "disl_rsm_reducedpushupsitup.package",
+            "disl_rsm_reducedpushupsitup",
+            "reducedpushupsitup",
+            "reduced sit-up and push-ups",
+            "reduced_sit_up_and_push_ups",
+        ],
+        "name": "Reduced Sit-up and Push-ups",
+        "creator": "Down-In-Simsland",
+        "mod_title": "Reduced Sit-up and Push-ups",
+        "override_mod_title": True,
+        "version": "2026.09.30",
+        "links": [
+            ("SimFileShare", "DISL_RSM_ReducedPushUpSitUp | Down-In-Simsland", "https://www.simfileshare.net/download/5284459/")
+        ]
+    },
+    {
+        "keywords": [
+            "disl_rsm_moresalestableobjects.package",
+            "disl_rsm_moresalestableobjects",
+            "moresalestableobjects",
+            "more options for sales tables",
+            "more_options_for_sales_tables",
+        ],
+        "name": "More options for Sales Tables",
+        "creator": "Down-In-Simsland",
+        "mod_title": "More options for Sales Tables",
+        "override_mod_title": True,
+        "version": "2026.07.27",
+        "links": [
+            ("SimFileShare", "DISL_RSM_MoreSalesTableObjects | Down-In-Simsland", "https://www.simfileshare.net/download/6208838/")
+        ]
+    },
+    {
+        "keywords": [
+            "disl_rsm_moreoptionsbubbleespressocounters.package",
+            "disl_rsm_moreoptionsbubbleespressocounters",
+            "moreoptionsbubbleespressocounters",
+            "more options for the bubble tea & espresso bar counters",
+            "more_options_for_the_bubble_tea_espresso_bar_counters",
+        ],
+        "name": "More options for the Bubble Tea & Espresso Bar counters",
+        "creator": "Down-In-Simsland",
+        "mod_title": "More options for the Bubble Tea & Espresso Bar counters",
+        "override_mod_title": True,
+        "version": "2026.02.14",
+        "links": [
+            ("SimFileShare", "DISL_RSM_MoreOptionsBubbleEspressoCounters | Down-In-Simsland", "https://www.simfileshare.net/download/4856741/")
+        ]
+    },
+    {
+        "keywords": [
+            "disl_rsm_simssessionsstageusable.package",
+            "disl_rsm_simssessionsstageusable",
+            "simssessionsstageusable",
+            "sims sessions stage made usable",
+            "sims_sessions_stage_made_usable",
+        ],
+        "name": "Sims Sessions Stage made usable",
+        "creator": "Down-In-Simsland",
+        "mod_title": "Sims Sessions Stage made usable",
+        "override_mod_title": True,
+        "version": "2025.02.26",
+        "links": [
+            ("SimFileShare", "DISL_RSM_SimsSessionsStageUsable | Down-In-Simsland", "https://www.simfileshare.net/download/4388130/")
+        ]
+    },
+    {
+        "keywords": [
+            "falsehope_iloveyou.package",
+            "falsehope_iloveyou",
+            "yourfalsehope_iloveyou",
+            "falsehope i love you",
+            "yourfalsehope i love you",
+        ],
+        "name": "I Love You",
+        "creator": "YourFalseHope",
+        "mod_title": "I Love You",
+        "override_mod_title": True,
+        "version": "2024.11.18",
+        "links": [
+            ("Patreon (공식)", "I Love You | YourFalseHope", "https://www.patreon.com/YourFalseHope/posts/i-love-you-116206213"),
+            ("Patreon 채널", "YourFalseHope Official Patreon", "https://www.patreon.com/YourFalseHope"),
+        ],
+    },
+    {
+        "keywords": [
+            "littlemssam_canicomeover.package",
+            "littlemssam_canicomeover.zip",
+            "littlemssam_canicomeover",
+            "canicomeover",
+            "can i come over",
+            "can_i_come_over",
+        ],
+        "name": "Can I Come Over",
+        "creator": "LittleMsSam",
+        "mod_title": "Can I Come Over",
+        "override_mod_title": True,
+        "version": "2024.12.28",
+        "links": [
+            ("CurseForge (공식)", "Can I Come Over | LittleMsSam", "https://www.curseforge.com/sims4/mods/can-i-come-over")
+        ]
+    },
+    {
+        "keywords": [
+            "littlemssam_rsm_ep_il_toddlerplayinoceanwithseashell.package",
+            "littlemssam_rsm_ep_il_toddlerplayinoceanwithseashell.zip",
+            "littlemssam_rsm_ep_il_toddlerplayinoceanwithseashell",
+            "toddlerplayinoceanwithseashell",
+            "toddler play in ocean with seashell",
+            "toddler_play_in_ocean_with_seashell",
+        ],
+        "name": "Toddler Play in Ocean with SeaShell",
+        "creator": "LittleMsSam",
+        "mod_title": "Toddler Play in Ocean with SeaShell",
+        "override_mod_title": True,
+        "version": "2023.03.23",
+        "links": [
+            ("CurseForge (공식)", "Toddler Play in Ocean with SeaShell | LittleMsSam", "https://www.curseforge.com/sims4/mods/rsm-island-living-toddler-play-in-ocean-with")
+        ]
+    },
+    {
+        "keywords": [
+            "littlemssam_moreumbrellavariationsinworld.package",
+            "littlemssam_moreumbrellavariationsinworld.zip",
+            "littlemssam_moreumbrellavariationsinworld",
+            "moreumbrellavariationsinworld",
+            "more umbrella variations in world",
+            "more_umbrella_variations_in_world",
+        ],
+        "name": "More Umbrella Variations in World",
+        "creator": "LittleMsSam",
+        "mod_title": "More Umbrella Variations in World",
+        "override_mod_title": True,
+        "version": "2024.02.29",
+        "links": [
+            ("CurseForge (공식)", "More Umbrella Variations in World | LittleMsSam", "https://www.curseforge.com/sims4/mods/more-umbrella-variations-in-world")
+        ]
+    },
+    {
+        "keywords": [
+            "littlemssam_rsm_gp_do_restaurantfastercooking.package",
+            "littlemssam_rsm_gp_do_restaurantfastercooking.zip",
+            "littlemssam_rsm_gp_do_restaurantfastercooking",
+            "restaurantfastercooking",
+            "restaurant faster cooking",
+            "restaurant_faster_cooking",
+        ],
+        "name": "Restaurant Faster Cooking",
+        "creator": "LittleMsSam",
+        "mod_title": "Restaurant Faster Cooking",
+        "override_mod_title": True,
+        "version": "2024.05.29",
+        "links": [
+            ("CurseForge (공식)", "Restaurant Faster Cooking | LittleMsSam", "https://www.curseforge.com/sims4/mods/rsm-dine-out-restaurant-faster-cooking")
+        ]
+    },
+    {
+        "keywords": [
+            "lotharihoe_revampedphonecalls.package",
+            "lotharihoe_revampedphonecalls.zip",
+            "lotharihoe_revampedphonecalls",
+            "revampedphonecalls",
+            "revamped phone calls",
+            "revamped_phone_calls",
+        ],
+        "name": "Revamped Phone Calls",
+        "creator": "lotharihoe",
+        "mod_title": "Revamped Phone Calls",
+        "override_mod_title": True,
+        "version": "2.0.3",
+        "links": [
+            ("CurseForge (공식)", "Revamped Phone Calls | lotharihoe", "https://www.curseforge.com/sims4/mods/revamped-phone-calls")
+        ]
+    },
+    {
+        "keywords": [
+            "lotharihoe_phonecalloverhaul.package",
+            "lotharihoe_phonecalloverhaul.ts4script",
+            "lotharihoe_phonecalloverhaul.zip",
+            "lotharihoe_phonecalloverhaul",
+            "phonecalloverhaul",
+            "phone call overhaul",
+            "phone_call_overhaul",
+        ],
+        "name": "Phone Call Overhaul",
+        "creator": "lotharihoe",
+        "mod_title": "Phone Call Overhaul",
+        "override_mod_title": True,
+        "version": "3.0.4 (핫픽스)",
+        "links": [
+            ("CurseForge (공식)", "Phone Call Overhaul | lotharihoe", "https://www.curseforge.com/sims4/mods/phone-call-overhaul")
+        ]
+    },
+    {
+        "keywords": [
+            "lotharihoe_walkfaster.package",
+            "lotharihoe_walkfaster.zip",
+            "lotharihoe_walkfaster",
+            "walkfaster",
+            "walk faster",
+            "walk_faster",
+        ],
+        "name": "Walk Faster",
+        "creator": "lotharihoe",
+        "mod_title": "Walk Faster",
+        "override_mod_title": True,
+        "version": "1.0.0",
+        "links": [
+            ("CurseForge (공식)", "Walk Faster | lotharihoe", "https://www.curseforge.com/sims4/mods/walk-faster")
+        ]
+    },
+    {
+        "keywords": [
+            "meraki_kids_jump_on_the_bed.package",
+            "meraki_kids_jump_on_the_bed.zip",
+            "meraki_kids_jump_on_the_bed",
+            "kids_jump_on_the_bed",
+            "kids can jump on the bed",
+            "kids_can_jump_on_the_bed",
+        ],
+        "name": "Kids Can Jump On The Bed",
+        "creator": "Meraki",
+        "mod_title": "Kids Can Jump On The Bed",
+        "override_mod_title": True,
+        "version": "2026.06.17",
+        "links": [
+            ("CurseForge (공식)", "Kids Can Jump On The Bed | Meraki", "https://www.curseforge.com/sims4/mods/kids-can-jump-on-the-bed")
+        ]
+    },
+    {
+        "keywords": [
+            "midnitetech_minimods_casnamerandomizer.package",
+            "midnitetech_minimods_casnamerandomizer",
+            "casnamerandomizer",
+            "cas name randomizer",
+            "cas_name_randomizer",
+        ],
+        "name": "CAS Name Randomizer",
+        "creator": "midnitetech",
+        "mod_title": "CAS Name Randomizer",
+        "override_mod_title": True,
+        "version": "2024.01.13",
+        "links": [
+            ("Patreon (공식)", "CAS Name Randomizer | midnitetech", "https://www.patreon.com/midnitetech/posts/cas-name-96416038"),
+            ("Patreon 채널", "midnitetech Official Patreon", "https://www.patreon.com/midnitetech"),
+        ],
+    },
+    {
+        "keywords": [
+            "midnitetech_minimods_facialcleanser4all.package",
+            "midnitetech_minimods_facialcleanser4all.zip",
+            "midnitetech_minimods_facialcleanser4all",
+            "facialcleanser4all",
+            "facial cleanser 4 all",
+            "facial_cleanser_4_all",
+        ],
+        "name": "Facial Cleanser 4 All",
+        "creator": "midnitetech",
+        "mod_title": "Facial Cleanser 4 All",
+        "override_mod_title": True,
+        "version": "2026.05.17",
+        "links": [
+            ("CurseForge (공식)", "Facial Cleanser 4 All | midnitetech", "https://www.curseforge.com/sims4/mods/facial-cleanser-4-all")
+        ]
+    },
+    {
+        "keywords": [
+            "midnitetech_minimods_occulteyes_hider.package",
+            "midnitetech_minimods_occulteyes_hider",
+            "occulteyes_hider",
+            "occult eyes hider",
+            "occult_eyes_hider",
+        ],
+        "name": "Occult Eyes Hider",
+        "creator": "midnitetech",
+        "mod_title": "Occult Eyes Hider",
+        "override_mod_title": True,
+        "version": "2026.05.27",
+        "links": [
+            ("Patreon (공식)", "Occult Eyes Hider | midnitetech", "https://www.patreon.com/midnitetech/posts/mini-mods-69172769"),
+            ("Patreon 채널", "midnitetech Official Patreon", "https://www.patreon.com/midnitetech"),
+        ],
+    },
+    {
+        "keywords": [
+            "midnitetech_minimods_facepaint_hider.package",
+            "midnitetech_minimods_facepaint_hider",
+            "facepaint_hider",
+            "facepaint hider",
+        ],
+        "name": "Facepaint Hider",
+        "creator": "midnitetech",
+        "mod_title": "Facepaint Hider",
+        "override_mod_title": True,
+        "version": "2022.07.16",
+        "links": [
+            ("Patreon (공식)", "Facepaint Hider | midnitetech", "https://www.patreon.com/midnitetech/posts/mini-mods-69172769"),
+            ("Patreon 채널", "midnitetech Official Patreon", "https://www.patreon.com/midnitetech"),
+        ],
+    },
+    {
+        "keywords": [
+            "midnitetech_minimods_fastertakeshower.package",
+            "midnitetech_minimods_fastertakeshower",
+            "fastertakeshower",
+            "faster take shower",
+            "faster_take_shower",
+        ],
+        "name": "Faster Take Shower",
+        "creator": "midnitetech",
+        "mod_title": "Faster Take Shower",
+        "override_mod_title": True,
+        "version": "2022.07.16",
+        "links": [
+            ("Patreon (공식)", "Faster Take Shower | midnitetech", "https://www.patreon.com/midnitetech/posts/mini-mods-69172769"),
+            ("Patreon 채널", "midnitetech Official Patreon", "https://www.patreon.com/midnitetech"),
+        ],
+    },
+    {
+        "keywords": [
+            "midnitetech_minimods_lashes_hider.package",
+            "midnitetech_minimods_lashes_hider",
+            "lashes_hider",
+            "lashes hider",
+        ],
+        "name": "Lashes Hider",
+        "creator": "midnitetech",
+        "mod_title": "Lashes Hider",
+        "override_mod_title": True,
+        "version": "2026.05.17",
+        "links": [
+            ("Patreon (공식)", "Lashes Hider | midnitetech", "https://www.patreon.com/midnitetech/posts/mini-mods-69172769"),
+            ("Patreon 채널", "midnitetech Official Patreon", "https://www.patreon.com/midnitetech"),
+        ],
+    },
+    {
+        "keywords": [
+            "midnitetech_minimods_makeup_hider.package",
+            "midnitetech_minimods_makeup_hider",
+            "makeup_hider",
+            "makeup hider",
+        ],
+        "name": "Makeup Hider",
+        "creator": "midnitetech",
+        "mod_title": "Makeup Hider",
+        "override_mod_title": True,
+        "version": "2026.05.17",
+        "links": [
+            ("Patreon (공식)", "Makeup Hider | midnitetech", "https://www.patreon.com/midnitetech/posts/mini-mods-69172769"),
+            ("Patreon 채널", "midnitetech Official Patreon", "https://www.patreon.com/midnitetech"),
+        ],
+    },
+    {
+        "keywords": [
+            "midnitetech_minimods_switchbranch.package",
+            "midnitetech_minimods_switchbranch",
+            "switchbranch",
+            "switch branch",
+            "switch_branch",
+        ],
+        "name": "Switch Branch",
+        "creator": "midnitetech",
+        "mod_title": "Switch Branch",
+        "override_mod_title": True,
+        "version": "2026.07.16",
+        "links": [
+            ("Patreon (공식)", "Switch Branch | midnitetech", "https://www.patreon.com/midnitetech/posts/mini-mods-69172769"),
+            ("Patreon 채널", "midnitetech Official Patreon", "https://www.patreon.com/midnitetech"),
+        ],
+    },
+    {
+        "keywords": [
+            "midnitetech_minimods_bookfix.package",
+            "midnitetech_minimods_bookfix",
+            "minimods_bookfix",
+            "midnitetech book fix",
+        ],
+        "name": "Book Fix",
+        "creator": "midnitetech",
+        "mod_title": "Book Fix",
+        "override_mod_title": True,
+        "version": "2026.08.22",
+        "links": [
+            ("Patreon (공식)", "Book Fix | midnitetech", "https://www.patreon.com/midnitetech/posts/mini-mods-69172769"),
+            ("Patreon 채널", "midnitetech Official Patreon", "https://www.patreon.com/midnitetech"),
+        ],
+    },
+    {
+        "keywords": [
+            "midnitetech_minimods_styledlooks_hider.package",
+            "midnitetech_minimods_styledlooks_hider",
+            "styledlooks_hider",
+            "styled looks hider",
+            "styled_looks_hider",
+        ],
+        "name": "Styled Looks Hider",
+        "creator": "midnitetech",
+        "mod_title": "Styled Looks Hider",
+        "override_mod_title": True,
+        "version": "2026.10.29",
+        "links": [
+            ("Patreon (공식)", "Styled Looks Hider | midnitetech", "https://www.patreon.com/midnitetech/posts/mini-mods-69172769"),
+            ("Patreon 채널", "midnitetech Official Patreon", "https://www.patreon.com/midnitetech"),
+        ],
+    },
+    {
+        "keywords": [
+            "rvsn_inkforyourself_customjournal_1_0_3.package",
+            "rvsn_inkforyourself_customjournal",
+            "rvsn_inkforyourself",
+            "inkforyourself",
+            "ink for yourself memory keeper",
+            "ink_for_yourself_memory_keeper",
+            "ink for yourself",
+        ],
+        "name": "Ink For Yourself Memory Keeper",
+        "creator": "RAVASHEEN",
+        "mod_title": "Ink For Yourself Memory Keeper",
+        "override_mod_title": True,
+        "version": "1.0.3",
+        "links": [
+            ("공식 웹사이트", "Ink For Yourself Memory Keeper | RAVASHEEN", "https://ravasheen.com/download/ink-for-yourself-memory-keeper/")
+        ]
+    },
+    {
+        "keywords": [
+            "andirz_takeitoff_core_v.4.2.3.package",
+            "andirz_takeitoff_addon_alwayskeepglasses.package",
+            "andirz_takeitoff_addon_alwayskeephats.package",
+            "andirz_takeitoff_addon_relaxingwithshoes.package",
+            "andirz_takeitoff_addon_relaxingwithsocks.package",
+            "andirz_takeitoff_v.4.2.3.zip",
+            "andirz_takeitoff",
+            "take it off: no shoes! no accessories!",
+            "no-shoes-no-accessories",
+            "no shoes no accessories",
+        ],
+        "name": "Take It Off: No Shoes! No Accessories!",
+        "creator": "Andirz",
+        "mod_title": "Take It Off: No Shoes! No Accessories!",
+        "override_mod_title": True,
+        "version": "4.2.3",
+        "requires_option_modal": True,
+        "option_modal_prompt": "본체(CORE) 모드는 필수 설치되며, 아래 세부 애드온 4종은 원하는 항목만 선택해 함께 설치할 수 있습니다.",
+        "option_presets": [
+            {
+                "file_name": "Andirz_TakeItOff_CORE_v.4.2.3.package",
+                "label": "Take It Off 본체 CORE (v4.2.3 · 필수)",
+                "description": "Andirz_TakeItOff_CORE_v.4.2.3.package",
+            },
+        ],
+        "optional_addons": [
+            {
+                "file_name": "Andirz_TakeItOff_Addon_AlwaysKeepGlasses.package",
+                "label": "Always Keep Glasses (안경 유지 · 선택)",
+            },
+            {
+                "file_name": "Andirz_TakeItOff_Addon_AlwaysKeepHats.package",
+                "label": "Always Keep Hats (모자 유지 · 선택)",
+            },
+            {
+                "file_name": "Andirz_TakeItOff_Addon_RelaxingWithShoes.package",
+                "label": "Relaxing With Shoes (신발 착용 휴식 · 선택)",
+            },
+            {
+                "file_name": "Andirz_TakeItOff_Addon_RelaxingWithSocks.package",
+                "label": "Relaxing With Socks (양말 착용 휴식 · 선택)",
+            },
+        ],
+        "links": [
+            ("CurseForge (공식)", "Take It Off: No Shoes! No Accessories! | Andirz", "https://www.curseforge.com/sims4/mods/no-shoes-no-accessories")
+        ]
+    },
+    {
+        "keywords": [
+            "pandasama_cosleeping_mod.package",
+            "pandasama_cosleeping_mod",
+            "pandasama_cosleeping",
+            "toddler co-sleeping mod",
+            "toddler_co_sleeping_mod",
+            "co-sleeping mod",
+        ],
+        "name": "Toddler Co-Sleeping Mod",
+        "creator": "Pandasama",
+        "mod_title": "Toddler Co-Sleeping Mod",
+        "override_mod_title": True,
+        "version": "2025.10.17",
+        "links": [
+            ("Pandasama Official (공식)", "Toddler Co-Sleeping Mod | Pandasama", "https://www.pandasama.com/mods/toddler-co-sleeping-mod/")
+        ]
+    },
+    {
+        "keywords": [
+            "simmattically_noblur.package",
+            "simmattically_noblur.zip",
+            "simmattically_noblur",
+            "no depth of field blur",
+            "no_depth_of_field_blur",
+            "no-depth-of-field-blur",
+        ],
+        "name": "No Depth of Field Blur",
+        "creator": "SimMattically",
+        "mod_title": "No Depth of Field Blur",
+        "override_mod_title": True,
+        "version": "2023.09.02",
+        "links": [
+            ("CurseForge (공식)", "No Depth of Field Blur | SimMattically", "https://www.curseforge.com/sims4/mods/no-depth-of-field-blur")
+        ]
+    },
+    {
+        "keywords": [
+            "sims4me_morefacetofaceconversation.package",
+            "sims4me_morefacetofaceconversation.zip",
+            "sims4me_morefacetofaceconversation",
+            "morefacetofaceconversation",
+            "more face to face conversation",
+            "more_face_to_face_conversation",
+        ],
+        "name": "More Face to Face Conversation",
+        "creator": "sims4me",
+        "mod_title": "More Face to Face Conversation",
+        "override_mod_title": True,
+        "version": "2025.06.20",
+        "links": [
+            ("CurseForge (공식)", "More Face to Face Conversation | sims4me", "https://www.curseforge.com/sims4/mods/more-face-to-face-conversation")
+        ]
+    },
+    {
+        "keywords": [
+            "sims4me_activitypreferencestweak.package",
+            "sims4me_activitypreferencestweak.zip",
+            "sims4me_activitypreferencestweak",
+            "activitypreferencestweak",
+            "activity preferences tweak",
+            "activity_preferences_tweak",
+        ],
+        "name": "Activity Preferences Tweak",
+        "creator": "sims4me",
+        "mod_title": "Activity Preferences Tweak",
+        "override_mod_title": True,
+        "version": "2026.04.12",
+        "links": [
+            ("CurseForge (공식)", "Activity Preferences Tweak | sims4me", "https://www.curseforge.com/sims4/mods/activity-preferences-tweak")
+        ]
+    },
+    {
+        "keywords": [
+            "sims4me_apologyfix.package",
+            "sims4me_apologyfix.zip",
+            "sims4me_apologyfix",
+            "apologyfix",
+            "apology fix",
+            "apology_fix",
+        ],
+        "name": "Apology Fix",
+        "creator": "sims4me",
+        "mod_title": "Apology Fix",
+        "override_mod_title": True,
+        "version": "2025.04.10",
+        "links": [
+            ("CurseForge (공식)", "Apology Fix | sims4me", "https://www.curseforge.com/sims4/mods/apology-fix")
+        ]
+    },
+    {
+        "keywords": [
+            "sims4me_asktoleaveoverhaul_invitein.package",
+            "sims4me_asktoleaveoverhaul_invitein.zip",
+            "sims4me_asktoleaveoverhaul_invitein",
+            "asktoleaveoverhaul_invitein",
+            "invite in overhaul",
+            "invite_in_overhaul",
+        ],
+        "name": "Invite In Overhaul",
+        "creator": "sims4me",
+        "mod_title": "Invite In Overhaul",
+        "override_mod_title": True,
+        "version": "2025.11.07",
+        "links": [
+            ("CurseForge (공식)", "Invite In Overhaul | sims4me", "https://www.curseforge.com/sims4/mods/invite-in-overhaul-base-game-version")
+        ]
+    },
+    {
+        "keywords": [
+            "sims4me_autonomousboygirlfriend.package",
+            "sims4me_autonomousboygirlfriend.zip",
+            "sims4me_autonomousboygirlfriend",
+            "autonomousboygirlfriend",
+            "autonomous boyfriend/girlfriend",
+            "autonomous-boyfriend-girlfriend",
+        ],
+        "name": "Autonomous Boyfriend/Girlfriend",
+        "creator": "sims4me",
+        "mod_title": "Autonomous Boyfriend/Girlfriend",
+        "override_mod_title": True,
+        "version": "2026.03.14",
+        "links": [
+            ("CurseForge (공식)", "Autonomous Boyfriend/Girlfriend | sims4me", "https://www.curseforge.com/sims4/mods/autonomous-boyfriend-girlfriend")
+        ]
+    },
+    {
+        "keywords": [
+            "sims4me_autonomoussharebignews.package",
+            "sims4me_autonomoussharebignews.zip",
+            "sims4me_autonomoussharebignews",
+            "autonomoussharebignews",
+            "autonomous share big news",
+            "autonomous_share_big_news",
+        ],
+        "name": "Autonomous Share Big News",
+        "creator": "sims4me",
+        "mod_title": "Autonomous Share Big News",
+        "override_mod_title": True,
+        "version": "2025.09.29",
+        "links": [
+            ("CurseForge (공식)", "Autonomous Share Big News | sims4me", "https://www.curseforge.com/sims4/mods/autonomous-share-big-news")
+        ]
+    },
+    {
+        "keywords": [
+            "sims4me_conversationtweak_fewerautonomousintroductions.package",
+            "sims4me_conversationtweak_fewerautonomousintroductions.zip",
+            "sims4me_conversationtweak_fewerautonomousintroductions",
+            "fewerautonomousintroductions",
+            "fewer autonomous introductions",
+            "fewer_autonomous_introductions",
+        ],
+        "name": "Fewer Autonomous Introductions",
+        "creator": "sims4me",
+        "mod_title": "Fewer Autonomous Introductions",
+        "override_mod_title": True,
+        "version": "2026.10.26",
+        "links": [
+            ("CurseForge (공식)", "Fewer Autonomous Introductions | sims4me", "https://www.curseforge.com/sims4/mods/fewer-autonomous-introductions-conversation-tweak")
+        ]
+    },
+    {
+        "keywords": [
+            "sims4me_friendlycoworkersandclassmates.package",
+            "sims4me_friendlycoworkersandclassmates.zip",
+            "sims4me_friendlycoworkersandclassmates",
+            "friendlycoworkersandclassmates",
+            "friendly coworkers & classmates",
+            "friendly-coworkers-classmates",
+        ],
+        "name": "Friendly Coworkers & Classmates",
+        "creator": "sims4me",
+        "mod_title": "Friendly Coworkers & Classmates",
+        "override_mod_title": True,
+        "version": "2025.03.08",
+        "links": [
+            ("CurseForge (공식)", "Friendly Coworkers & Classmates | sims4me", "https://www.curseforge.com/sims4/mods/friendly-coworkers-classmates")
+        ]
+    },
+    {
+        "keywords": [
+            "sims4me_lessautonomouscomputer.package",
+            "sims4me_lessautonomouscomputer.zip",
+            "sims4me_lessautonomouscomputer",
+            "lessautonomouscomputer",
+            "base game less autonomous computer",
+            "less autonomous computer",
+        ],
+        "name": "Base Game Less Autonomous Computer",
+        "creator": "sims4me",
+        "mod_title": "Base Game Less Autonomous Computer",
+        "override_mod_title": True,
+        "version": "2026.05.04",
+        "links": [
+            ("CurseForge (공식)", "Base Game Less Autonomous Computer | sims4me", "https://www.curseforge.com/sims4/mods/base-game-less-autonomous-computer")
+        ]
+    },
+    {
+        "keywords": [
+            "sims4me_lessemotionidles.package",
+            "sims4me_lessemotionidles.zip",
+            "sims4me_lessemotionidles",
+            "lessemotionidles",
+            "less emotion idles",
+            "less_emotion_idles",
+        ],
+        "name": "Less Emotion Idles",
+        "creator": "sims4me",
+        "mod_title": "Less Emotion Idles",
+        "override_mod_title": True,
+        "version": "2025.02.11",
+        "links": [
+            ("CurseForge (공식)", "Less Emotion Idles | sims4me", "https://www.curseforge.com/sims4/mods/less-emotion-idles")
+        ]
+    },
+    {
+        "keywords": [
+            "sims4me_lesssickness.package",
+            "sims4me_lesssickness.zip",
+            "sims4me_lesssickness",
+            "lesssickness",
+            "less sickness",
+            "less_sickness",
+        ],
+        "name": "Less Sickness",
+        "creator": "sims4me",
+        "mod_title": "Less Sickness",
+        "override_mod_title": True,
+        "version": "2025.03.28",
+        "links": [
+            ("CurseForge (공식)", "Less Sickness | sims4me", "https://www.curseforge.com/sims4/mods/less-sickness")
+        ]
+    },
+    {
+        "keywords": [
+            "sims4me_longerprom.package",
+            "sims4me_longerprom.zip",
+            "sims4me_longerprom",
+            "longerprom",
+            "longer prom",
+            "longer_prom",
+        ],
+        "name": "Longer Prom",
+        "creator": "sims4me",
+        "mod_title": "Longer Prom",
+        "override_mod_title": True,
+        "version": "2024.11.13",
+        "links": [
+            ("CurseForge (공식)", "Longer Prom | sims4me", "https://www.curseforge.com/sims4/mods/longer-prom")
+        ]
+    },
+    {
+        "keywords": [
+            "sims4me_morewelcome.package",
+            "sims4me_morewelcome.zip",
+            "sims4me_morewelcome",
+            "morewelcome",
+            "more welcome",
+            "more_welcome",
+        ],
+        "name": "More Welcome",
+        "creator": "sims4me",
+        "mod_title": "More Welcome",
+        "override_mod_title": True,
+        "version": "2021.12.05",
+        "links": [
+            ("공식 웹사이트", "More Welcome | sims4me", "https://www.seebee.de/sims4me/mods/sims4me_morewelcome.zip")
+        ]
+    },
+    {
+        "keywords": [
+            "sims4me_noautonomousphone.package",
+            "sims4me_noautonomousphone.zip",
+            "sims4me_noautonomousphone",
+            "noautonomousphone",
+            "no autonomous phone",
+            "no_autonomous_phone",
+        ],
+        "name": "No Autonomous Phone",
+        "creator": "sims4me",
+        "mod_title": "No Autonomous Phone",
+        "override_mod_title": True,
+        "version": "2026.04.03",
+        "links": [
+            ("CurseForge (공식)", "No Autonomous Phone | sims4me", "https://www.curseforge.com/sims4/mods/base-module-no-autonomous-phone")
+        ]
+    },
+    {
+        "keywords": [
+            "tmex-modguard.ts4script",
+            "tmex-modguard",
+            "tmex_modguard",
+            "tmex_mg_hook",
+            "modguard",
+            "mod guard",
+            "mod_guard",
+        ],
+        "name": "ModGuard",
+        "creator": "TwistedMexi",
+        "mod_title": "ModGuard",
+        "override_mod_title": True,
+        "version": "1.5",
+        "links": [
+            ("Patreon (공식)", "ModGuard v1.5 | TwistedMexi", "https://www.patreon.com/TwistedMexi/posts/modguard-mod-v1-98126153"),
+            ("Patreon 채널", "TwistedMexi Official Patreon", "https://www.patreon.com/TwistedMexi"),
         ]
     },
     # ==========================================================================
@@ -4236,6 +5329,7 @@ KNOWN_CATALOG = [
     },
     {
         "keywords": [
+            "ww_awsomeanimation_animations.package",
             "ww_awsome_animations.package",
             "ww_awsome_animations.zip",
             "ww_awsome_animations",
@@ -4366,6 +5460,292 @@ KNOWN_CATALOG = [
             )
         ],
     },
+    {
+        "keywords": [
+            "ww_baiqing_animations.package",
+            "ww_baiqing_animations.zip",
+            "ww_baiqing_animations",
+            "ww_baiqing",
+            "baiqing_ww",
+            "baiqing ww",
+            "baiqing_anim",
+            "baiqing anim",
+            "baiqing_animations",
+            "baiqing animations",
+            "26512-sims-4wip-baiqing-animations-for-ww-20052026-v",
+            "baiqing",
+            "ww animation - baiqing",
+        ],
+        "ww_creator_aliases": ["baiqing"],
+        "name": "WW Animation - BaiQing",
+        "creator": "BaiQing",
+        "mod_title": "WW Animation - BaiQing",
+        "override_mod_title": True,
+        "is_ww_animation": True,
+        "version": "2026.05.20",
+        "links": [
+            (
+                "LoversLab (공식)",
+                "[Sims 4][WIP] BaiQing Animations for WW (20.05.2026) | BaiQing",
+                "https://www.loverslab.com/files/file/26512-sims-4wip-baiqing-animations-for-ww-20052026-v/",
+            )
+        ],
+    },
+    {
+        "keywords": [
+            "ww_batyastudio_animations.package",
+            "ww_batyastudio_animations.zip",
+            "ww_batyastudio_animations",
+            "ww_batyastudio",
+            "batyastudio_ww",
+            "batyastudio ww",
+            "batyastudio_anim",
+            "batyastudio anim",
+            "batyastudio_animations",
+            "batyastudio animations",
+            "4339-sims-4-batyastudio-animations-for-wicked-whims-07082017",
+            "batyastudio",
+            "ww animation - batyastudio",
+        ],
+        "ww_creator_aliases": ["batyastudio"],
+        "name": "WW Animation - BatyaStudio",
+        "creator": "BatyaStudio",
+        "mod_title": "WW Animation - BatyaStudio",
+        "override_mod_title": True,
+        "is_ww_animation": True,
+        "version": "2017.08.07",
+        "links": [
+            (
+                "LoversLab (공식)",
+                "[Sims 4] BatyaStudio Animations for Wicked Whims (07.08.2017) | BatyaStudio",
+                "https://www.loverslab.com/files/file/4339-sims-4-batyastudio-animations-for-wicked-whims-07082017/",
+            )
+        ],
+    },
+    {
+        "keywords": [
+            "ww_beebavel_animations.package",
+            "ww_beebavel_animations.zip",
+            "ww_beebavel_animations",
+            "ww_beebavel",
+            "beebavel_ww",
+            "beebavel ww",
+            "beebavel_anim",
+            "beebavel anim",
+            "beebavel_animations",
+            "beebavel animations",
+            "beebavel-animations-vanilla-harem-yaoi-bdsm",
+            "beebavel",
+            "ww animation - beebavel",
+        ],
+        "ww_creator_aliases": ["beebavel"],
+        "name": "WW Animation - Beebavel",
+        "creator": "Beebavel",
+        "mod_title": "WW Animation - Beebavel",
+        "override_mod_title": True,
+        "is_ww_animation": True,
+        "version": "2026.01.22",
+        "links": [
+            (
+                "Wicked.cc (공식)",
+                "Beebavel Animations (Vanilla / Harem / Yaoi / BDSM) - WickedCC",
+                "https://wicked.cc/animations/beebavel/beebavel-animations-vanilla-harem-yaoi-bdsm",
+            )
+        ],
+    },
+    {
+        "keywords": [
+            "ww_beyondjuicy_animations.package",
+            "ww_beyondjuicy_animations.zip",
+            "ww_beyondjuicy_animations",
+            "ww_beyondjuicy",
+            "beyondjuicy_ww",
+            "beyondjuicy ww",
+            "beyondjuicy_anim",
+            "beyondjuicy anim",
+            "beyondjuicy_animations",
+            "beyondjuicy animations",
+            "beyond juicy animations",
+            "beyond juicy",
+            "beyondjuicy",
+            "simdisticexe",
+            "19732-simdisticexe",
+            "ww animation - beyond juicy",
+        ],
+        "ww_creator_aliases": ["beyond juicy", "beyondjuicy", "simdisticexe"],
+        "name": "WW Animation - Beyond Juicy",
+        "creator": "Beyond Juicy",
+        "mod_title": "WW Animation - Beyond Juicy",
+        "override_mod_title": True,
+        "is_ww_animation": True,
+        "version": "1.0.2",
+        "links": [
+            (
+                "LoversLab (공식)",
+                "Simdistic.exe - Beyond Juicy Animations | Beyond Juicy",
+                "https://www.loverslab.com/files/file/19732-simdisticexe-%E2%9C%A8-beyond-juicy-animations%E2%9C%A8/",
+            )
+        ],
+    },
+    {
+        "keywords": [
+            "ww_bigbadbunny_animations.package",
+            "ww_bigbadbunny_animations.zip",
+            "ww_bigbadbunny_animations",
+            "ww_bigbadbunny",
+            "bigbadbunny_ww",
+            "bigbadbunny ww",
+            "bigbadbunny_anim",
+            "bigbadbunny anim",
+            "bigbadbunny_animations",
+            "bigbadbunny animations",
+            "23426-sims-4-bigbadbunnys-animations-for-wickedwhims-update-november-16-2026",
+            "bigbadbunny",
+            "ww animation - bigbadbunny",
+        ],
+        "ww_creator_aliases": ["bigbadbunny"],
+        "name": "WW Animation - BigBadBunny",
+        "creator": "BigBadBunny",
+        "mod_title": "WW Animation - BigBadBunny",
+        "override_mod_title": True,
+        "is_ww_animation": True,
+        "version": "1.5.8",
+        "links": [
+            (
+                "LoversLab (공식)",
+                "[Sims 4] BigBadBunny's Animations for WickedWhims (Update November 16, 2026) | BigBadBunny",
+                "https://www.loverslab.com/files/file/23426-sims-4-bigbadbunnys-animations-for-wickedwhims-update-november-16-2026/",
+            )
+        ],
+    },
+    {
+        "keywords": [
+            "ww_biggieanimations_animations.package",
+            "ww_biggie_animations.package",
+            "ww_biggieanimations_animations.zip",
+            "ww_biggie_animations.zip",
+            "ww_biggieanimations",
+            "ww_biggie_animations",
+            "ww_biggie",
+            "biggieanimations_ww",
+            "biggieanimations ww",
+            "biggie_ww",
+            "biggie ww",
+            "biggie_anim",
+            "biggie anim",
+            "biggie_animations",
+            "biggie animations",
+            "27641-sims-4-biggie-wickedwhims-exclusive-big-dick-animations",
+            "biggieanimations",
+            "ww animation - biggieanimations",
+        ],
+        "ww_creator_aliases": ["biggieanimations", "biggie"],
+        "name": "WW Animation - BiggieAnimations",
+        "creator": "BiggieAnimations",
+        "mod_title": "WW Animation - BiggieAnimations",
+        "override_mod_title": True,
+        "is_ww_animation": True,
+        "version": "0.9",
+        "links": [
+            (
+                "LoversLab (공식)",
+                "[Sims 4] Biggie WickedWhims Exclusive Animations | BiggieAnimations",
+                "https://www.loverslab.com/files/file/27641-sims-4-biggie-wickedwhims-exclusive-big-dick-animations/",
+            )
+        ],
+    },
+    {
+        "keywords": [
+            "ww_bioaddict_animations.package",
+            "ww_bioaddict_animations.zip",
+            "ww_bioaddict_animations",
+            "ww_bioaddict",
+            "bioaddict_ww",
+            "bioaddict ww",
+            "bioaddict_anim",
+            "bioaddict anim",
+            "bioaddict_animations",
+            "bioaddict animations",
+            "4212-bioaddicts-animations-for-wickedwhims",
+            "bioaddict",
+            "ww animation - bioaddict",
+        ],
+        "ww_creator_aliases": ["bioaddict"],
+        "name": "WW Animation - bioaddict",
+        "creator": "bioaddict",
+        "mod_title": "WW Animation - bioaddict",
+        "override_mod_title": True,
+        "is_ww_animation": True,
+        "version": "3.0",
+        "links": [
+            (
+                "LoversLab (공식)",
+                "bioaddict's Animations for WickedWhims | bioaddict",
+                "https://www.loverslab.com/files/file/4212-bioaddicts-animations-for-wickedwhims/",
+            )
+        ],
+    },
+    {
+        "keywords": [
+            "ww_bobahloo_animations.package",
+            "ww_bobahloo_animations.zip",
+            "ww_bobahloo_animations",
+            "ww_bobahloo",
+            "bobahloo_ww",
+            "bobahloo ww",
+            "bobahloo_anim",
+            "bobahloo anim",
+            "bobahloo_animations",
+            "bobahloo animations",
+            "12576-bobahloo-bondagebdsm-roleplay-animations-for-wicked-whims-ts4",
+            "bobahloo",
+            "ww animation - bobahloo",
+        ],
+        "ww_creator_aliases": ["bobahloo"],
+        "name": "WW Animation - bobahloo",
+        "creator": "bobahloo",
+        "mod_title": "WW Animation - bobahloo",
+        "override_mod_title": True,
+        "is_ww_animation": True,
+        "version": "1.4.6",
+        "links": [
+            (
+                "LoversLab (공식)",
+                "bobahloo Bondage/BDSM Roleplay Animations for Wicked Whims (TS4) | bobahloo",
+                "https://www.loverslab.com/files/file/12576-bobahloo-bondagebdsm-roleplay-animations-for-wicked-whims-ts4/",
+            )
+        ],
+    },
+    {
+        "keywords": [
+            "ww_bungholio_animations.package",
+            "ww_bungholio_animations.zip",
+            "ww_bungholio_animations",
+            "ww_bungholio",
+            "bungholio_ww",
+            "bungholio ww",
+            "bungholio_anim",
+            "bungholio anim",
+            "bungholio_animations",
+            "bungholio animations",
+            "bungholio",
+            "ww animation - bungholio",
+        ],
+        "ww_creator_aliases": ["bungholio"],
+        "name": "WW Animation - Bungholio",
+        "creator": "Bungholio",
+        "mod_title": "WW Animation - Bungholio",
+        "override_mod_title": True,
+        "is_ww_animation": True,
+        "version": "1.0.2",
+        "links": [
+            (
+                "ModsFire (공식)",
+                "Bungholio WW Animations | ModsFire",
+                "https://modsfire.com/V41mpHq6yH8MR5i",
+            )
+        ],
+    },
 ]
 
 # 신뢰할 수 있는 심즈 4 배포 도메인 목록
@@ -4483,6 +5863,14 @@ def extract_date_from_filename(text: str) -> str:
     if m_ymd4:
         return f"{m_ymd4.group(1)}.{m_ymd4.group(2)}.{m_ymd4.group(3)}"
 
+    # 1-b) 하이픈(-) 구분 YYYY-M-D (예: AWSOMEanimation try ag.......2026-12-1 -> 2026.12.01, MCCC 2026.1.1과 구분)
+    m_ymd_hyphen = re.search(
+        r"(?:^|[\s_\-\.\[\(])(201[4-9]|202[0-9])-(0?[1-9]|1[0-2])-(0?[1-9]|[12][0-9]|3[01])(?=$|[^0-9])",
+        text,
+    )
+    if m_ymd_hyphen:
+        return f"{m_ymd_hyphen.group(1)}.{int(m_ymd_hyphen.group(2)):02d}.{int(m_ymd_hyphen.group(3)):02d}"
+
     # 2) DD.MM.YYYY 또는 MM.DD.YYYY
     m_dmy4 = re.search(
         r"(?:^|[\s_\-\[\(])([0-3][0-9])[\.\-_]([0-3][0-9])[\.\-_](201[4-9]|202[0-9])(?=$|[^0-9])",
@@ -4513,21 +5901,37 @@ def extract_date_from_filename(text: str) -> str:
         if 1 <= a <= 12 and 13 <= b <= 31 and 14 <= c <= 26:
             return f"20{c:02d}.{a:02d}.{b:02d}"
 
-    # 4) 구분자 없는 8자리 YYYYMMDD (예: 20260315, [20260315])
-    m_8d = re.search(
-        r"(?:^|[\s_\-\[\(])(201[4-9]|202[0-9])(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])(?=$|[^0-9])",
+    # 4) 구분자 없는 8자리 YYYYMMDD (예: 20260315, [20260315]) 및
+    #    공백/구분자 뒤 6자리 YYMMDD + 선택적 사이트·티어 구분자(L/P/G/K)
+    #    복수의 날짜가 함께 적힌 경우(예: Azmodan 241122p 250205G) 가장 최신 날짜를 반환합니다.
+    compact_dates: List[str] = []
+    for m_8d in re.finditer(
+        r"(?:^|[\s\[\(_\-'\"\\/])(201[4-9]|202[0-9])(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])(?:[LPGK])?(?=$|[\s\]\)_\-\\/.])",
         text,
-    )
-    if m_8d:
-        return f"{m_8d.group(1)}.{m_8d.group(2)}.{m_8d.group(3)}"
+        flags=re.IGNORECASE,
+    ):
+        yyyy, mm, dd = int(m_8d.group(1)), int(m_8d.group(2)), int(m_8d.group(3))
+        try:
+            datetime.date(yyyy, mm, dd)
+            compact_dates.append(f"{yyyy:04d}.{mm:02d}.{dd:02d}")
+        except ValueError:
+            pass
 
-    # 5) 대괄호 또는 구분자 뒤의 6자리 YYMMDD (예: [260315], _260315)
-    m_6d = re.search(
-        r"(?:[\[\(_\-])(2[0-6])(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])(?=$|[\]\)\s_\-])",
+    for m_6d in re.finditer(
+        r"(?:^|[\s\[\(_\-'\"\\/])(1[4-9]|2[0-9])(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])(?:[LPGK])?(?=$|[\s\]\)_\-\\/.])",
         text,
-    )
-    if m_6d:
-        return f"20{m_6d.group(1)}.{m_6d.group(2)}.{m_6d.group(3)}"
+        flags=re.IGNORECASE,
+    ):
+        yyyy = 2000 + int(m_6d.group(1))
+        mm, dd = int(m_6d.group(2)), int(m_6d.group(3))
+        try:
+            datetime.date(yyyy, mm, dd)
+            compact_dates.append(f"{yyyy:04d}.{mm:02d}.{dd:02d}")
+        except ValueError:
+            pass
+
+    if compact_dates:
+        return max(compact_dates)
 
     return ""
 
@@ -4539,6 +5943,7 @@ def extract_version_from_filename(filename: str) -> str:
     """
     if not filename:
         return ""
+    is_wamtik = "wamtik" in filename.lower()
     stem = re.sub(r"\.(?:package|ts4script|zip|rar|7z)$", "", filename, flags=re.IGNORECASE)
     stem = re.sub(
         r"(?<=canvas_frame_override)_v[123]$|(?<=alllots)_v1$|(?<=retailthriftlots)_v2$|(?<=mirrorphoto)_v2(?=_genderneutral|$)",
@@ -4546,6 +5951,26 @@ def extract_version_from_filename(filename: str) -> str:
         stem,
         flags=re.IGNORECASE,
     )
+    # 0) 바람별 통합한글화모음 복합 버전 (V99G0a, V98Rb, V98R-alpha, V98-alpha, V98G8 등) 우선 추출
+    # 단, 기존 V97.8R / V98a 형식은 아래 1) 규칙이 'v97.8R' / 'v98a'로 처리하도록 유지
+    if is_wamtik:
+        m_wamtik = re.search(
+            r"(?:^|[\s_\-\[\(])V([0-9]+(?:\.[0-9]+)?)(?:(R)?(-alpha)|R([a-z])|([GBP])([0-9]+)([a-z]?))(?=$|[^a-zA-Z0-9.])",
+            stem,
+            flags=re.IGNORECASE,
+        )
+        if m_wamtik:
+            num_part = m_wamtik.group(1)
+            r_pre, alpha_suf = m_wamtik.group(2), m_wamtik.group(3)
+            r_rev = m_wamtik.group(4)
+            gbp, gnum, grev = m_wamtik.group(5), m_wamtik.group(6), m_wamtik.group(7)
+            if alpha_suf:
+                return f"V{num_part}{'R' if r_pre else ''}-alpha"
+            if r_rev:
+                return f"V{num_part}R{r_rev.lower()}"
+            if gbp and gnum:
+                return f"V{num_part}{gbp.upper()}{gnum}{(grev or '').lower()}"
+
     # 1) 명시적 v / ver / version 접두사가 있는 버전 (예: v4, v1.1, v2.986, v2a, V2.3, ChatPackv2_BabiesFamily)
     # 파이썬 정규식에서 언더바(_)는 단어 문자(\w)이므로 \b 대신 (?=$|[^a-zA-Z0-9.]) 경계를 사용합니다.
     m_v = re.search(
@@ -4555,6 +5980,8 @@ def extract_version_from_filename(filename: str) -> str:
     )
     if m_v:
         raw_v = m_v.group(1).lstrip("vV")
+        if not is_wamtik and re.match(r"^[0-9]+\.[0-9]+(?:\.[0-9]+)*[LP]$", raw_v):
+            raw_v = raw_v[:-1]
         return f"v{raw_v}"
     # 1-b) 바람별 통합한글화모음 스타일 버전 (예: V98G8, V98B8, V98P8, V97.8R, V97.9R, V98R 등)
     m_vg = re.search(r"(?:^|[\s_\-\[\(])(V[0-9]+(?:\.[0-9]+)?[GBPR][0-9]*)(?=$|[^a-zA-Z0-9.])", stem, flags=re.IGNORECASE)
@@ -4575,6 +6002,8 @@ def extract_version_from_filename(filename: str) -> str:
     if m_dot:
         ab_prefix = (m_dot.group(1) or "").lower()
         raw_dot = m_dot.group(2)
+        if not is_wamtik and re.match(r"^[0-9]+\.[0-9]+(?:\.[0-9]+)*[LP]$", raw_dot):
+            raw_dot = raw_dot[:-1]
         return f"{ab_prefix}{raw_dot}" if ab_prefix else f"v{raw_dot}"
 
     # 4) 폴더/파일명 끝에 대괄호로 표기된 버전 (예: GSM MCCC [2026.1.1], GSM WickedWhims [185k], GM SomeMod [4], [a0.5])
@@ -4801,6 +6230,14 @@ def _extract_from_single_ts4script(path: Path) -> Dict[str, Any]:
                             m_be = re.search(rb"(?<![0-9.])([234]\.[0-9]{1,2}(?:\.[0-9]+)?)(?![0-9.])", data)
                             if m_be:
                                 info["version"] = m_be.group(1).decode("ascii", "ignore")
+                        elif "tmex_tool" in e_low or "tmex-tool" in e_low:
+                            m_tl = re.search(
+                                rb"(?:T\.O\.O\.L|TOOL|__version__)[^0-9]{0,16}([12]\.[0-9]{1,2}(?:\.[0-9]+)?)",
+                                data,
+                                flags=re.IGNORECASE,
+                            )
+                            if m_tl:
+                                info["version"] = m_tl.group(1).decode("ascii", "ignore")
             if info["version"] == "2.5.5" and byok_max_date >= (2026, 11, 21):
                 info["version"] = "2.5.5 (핫픽스)"
     except Exception:
@@ -5132,6 +6569,9 @@ def _parse_tuning_and_module_clues(root_tunings: List[str], modules: List[str]) 
                 break
         elif not inferred_mod and mod_name.lower() not in GENERIC_INTERNAL_NAMES:
             inferred_mod = split_camel_case(mod_name)
+
+    if inferred_creator.strip().lower() == "tmex":
+        inferred_creator = "TwistedMexi"
 
     return inferred_creator, inferred_mod
 
@@ -5486,11 +6926,19 @@ def _extract_mod_file_metadata_uncached(p: Path) -> Dict[str, Any]:
             else:
                 result["urls"] = [link[2] for link in cat_match["candidate_links"]]
 
+    if result.get("creators"):
+        result["creators"] = [
+            "TwistedMexi" if str(c).strip().lower() == "tmex" else c
+            for c in result["creators"]
+        ]
+
     result["inferred_creator"] = (
         result["creators"][0]
         if result["creators"]
         else (fn_creator if explicit_fn_creator else (inf_creator or fn_creator))
     )
+    if result["inferred_creator"].strip().lower() == "tmex":
+        result["inferred_creator"] = "TwistedMexi"
     result["inferred_mod"] = (
         result["manifest_name"]
         or (result["display_names"][0] if result["display_names"] else "")
@@ -5523,15 +6971,20 @@ def check_known_catalog(
     raw_name: str,
     rpo_channel: Optional[str] = None,
     ww_channel: Optional[str] = None,
+    pep_channel: Optional[str] = None,
     is_ww_animation_hint: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """핵심 코어 모드 카탈로그(MCCC, WickedWhims 본체, WW 애니메이션, 바람별 한글화 등)와 정확히 일치하는지 확인합니다."""
     if not raw_name:
         return None
-    name_lower = raw_name.lower()
+    name_nfc = unicodedata.normalize("NFC", str(raw_name)).strip()
+    name_lower = name_nfc.lower()
+    name_collapsed = collapse_dotted_acronyms(name_nfc).lower()
     clean = re.sub(r"[^a-zA-Z0-9가-힣]", "", name_lower)
+    clean_collapsed = re.sub(r"[^a-zA-Z0-9가-힣]", "", name_collapsed)
     rpo_mode = str(rpo_channel or "").strip().lower()
     ww_mode = str(ww_channel or "").strip().lower()
+    pep_mode = str(pep_channel or "").strip().lower()
 
     def _build_catalog_hit(item: Dict[str, Any]) -> Dict[str, Any]:
         is_rpo_free = (
@@ -5541,6 +6994,10 @@ def check_known_catalog(
         is_ww_paid = (
             item.get("name") == "WickedWhims"
             and ww_mode == "paid"
+        )
+        is_pep_paid = (
+            item.get("name") == "Perverted Expansion Pack"
+            and pep_mode == "paid"
         )
         if is_rpo_free:
             links = item.get("free_links") or item.get("links") or []
@@ -5554,6 +7011,12 @@ def check_known_catalog(
             resolved_paid = True
             resolved_ea = True
             resolved_notes = "선배포(Patreon) 버전 · 수동 다운로드 안내 (WickedWhims v187.18)"
+        elif is_pep_paid:
+            links = item.get("paid_links") or item.get("links") or []
+            resolved_ver = item.get("paid_version", item.get("version", ""))
+            resolved_paid = True
+            resolved_ea = True
+            resolved_notes = "선배포 버전 · 수동 다운로드 안내 (Perverted Expansion Pack v4.8.0)"
         else:
             links = item.get("links") or []
             resolved_ver = item.get("version", "")
@@ -5586,9 +7049,30 @@ def check_known_catalog(
         }
 
     for item, kw_pairs in _get_compiled_catalog():
+        item_name = item.get("name", "")
         for kw_lower, clean_kw in kw_pairs:
-            if kw_lower in name_lower or (len(clean_kw) >= 6 and clean_kw in clean):
-                return _build_catalog_hit(item)
+            kw_matched = (
+                kw_lower in name_lower
+                or kw_lower in name_collapsed
+                or (len(clean_kw) >= 6 and (clean_kw in clean or clean_kw in clean_collapsed))
+            )
+            if not kw_matched:
+                continue
+            if item_name == "파이 메뉴 정렬 모드":
+                leaf_low = Path(name_lower.replace("\\", "/")).name.strip()
+                is_exact_sorter_file = bool(
+                    re.fullmatch(
+                        r"[!_~\s]*(?:\[[^\]]+\]\s*)?sorter(?:[\s_-]*v\d+(?:\.\d+)*)?(?:\.(?:package|ts4script|zip|rar|7z))?",
+                        leaf_low,
+                    )
+                )
+                is_explicit_baram = any(
+                    tok in name_lower
+                    for tok in ("파이 메뉴", "파이메뉴", "222905723480", "바람별", "wamtik")
+                )
+                if not (is_exact_sorter_file or is_explicit_baram):
+                    continue
+            return _build_catalog_hit(item)
 
     if is_ww_animation_hint:
         for item, _ in _get_compiled_catalog():
@@ -5613,8 +7097,9 @@ def smart_tokenize(
     """
     file_meta = file_meta or {}
 
-    # 1. 확장자 및 앞뒤 장식 기호(!, _ 등) 제거
-    name = re.sub(r"\.(package|ts4script)$", "", raw_name, flags=re.IGNORECASE)
+    # 1. 확장자 및 앞뒤 장식 기호(!, _ 등) 제거 + 점 구분 약어(T.O.O.L -> TOOL) 정규화
+    name = collapse_dotted_acronyms(raw_name)
+    name = re.sub(r"\.(package|ts4script)$", "", name, flags=re.IGNORECASE)
     name = re.sub(r"^[!_~\-\s]+", "", name)
     name = re.sub(r"^(MOD[\s_-]+)", "", name, flags=re.IGNORECASE)
 
@@ -5649,6 +7134,15 @@ def smart_tokenize(
         if m_by:
             creator = m_by.group(2).strip()
             mod_title = name[: m_by.start()].strip()
+    # 패턴 3.5: 단일 하이픈 제작자 접두사 (예: 'Tmex-TOOL', 'Tmex-AllScenarios', 'Lot51-Core')
+    elif "-" in name and not name.startswith("-"):
+        h_prefix, h_rest = name.split("-", 1)
+        if h_prefix.strip().lower() in {
+            "tmex", "twistedmexi", "deaderpool", "lumpinou", "littlemssam", "lms",
+            "lot51", "kuttoe", "sims4me", "bienchen", "pandasama", "wamtik", "weerbesu",
+        } and h_rest.strip():
+            creator = h_prefix.strip()
+            mod_title = h_rest.strip()
     # 패턴 4: 언더바 구분 Creator_Mod_Name
     elif "_" in name:
         noise_parts = {"scripts", "script", "tuning", "mod", "base", "addon", "core", "required", "optional", "collection", "merge"}
@@ -6233,6 +7727,26 @@ def _is_library_catalog_mismatch(matched_catalog: str, actual_file_name: str) ->
         )
     if matched_catalog == "MC Command Center (MCCC)":
         return not (fn_low.startswith("mc_") or "mccc" in fn_low or "cmd_center" in fn_low)
+    if matched_catalog == "T.O.O.L":
+        fn_norm = collapse_dotted_acronyms(fn_low).lower()
+        return not (
+            ("tmex" in fn_low and "tool" in fn_norm)
+            or "t.o.o.l" in fn_low
+            or fn_low.startswith("tool")
+            or "부밖사이" in fn_low
+            or "takes objects off lot" in fn_low
+        )
+    if matched_catalog == "All Scenarios":
+        fn_compact = re.sub(r"[^a-z0-9]", "", fn_low)
+        return not ("allscenarios" in fn_compact or ("all" in fn_low and "scenario" in fn_low))
+    if matched_catalog == "파이 메뉴 정렬 모드":
+        return not (
+            "파이 메뉴" in fn_low
+            or "파이메뉴" in fn_low
+            or "wamtik" in fn_low
+            or "222905723480" in fn_low
+            or bool(re.match(r"^[!_~\s]*(?:\[[^\]]+\]\s*)?sorter(?:$|[\s_.\-]|v\d)", fn_low))
+        )
     return False
 
 
@@ -6242,6 +7756,7 @@ def find_direct_mod_page(
     folder_name: Optional[str] = None,
     rpo_channel: Optional[str] = None,
     ww_channel: Optional[str] = None,
+    pep_channel: Optional[str] = None,
 ) -> Dict[str, Any]:
     """모드 파일(.package / .ts4script) 내부의 메타데이터 및 파일명을 분석하여 실제 공식 배포 페이지를 반환합니다.
     1순위: 파일 내부 바이너리/매니페스트(LlamaLogic ModFileManifest, .pyc, XML Tuning)에 내장된 공식 URL (100% 정확)
@@ -6266,6 +7781,7 @@ def find_direct_mod_page(
             mod_or_file_name,
             rpo_channel=rpo_channel,
             ww_channel=ww_channel,
+            pep_channel=pep_channel,
             is_ww_animation_hint=is_ww_anim,
         )
     )
@@ -6275,6 +7791,7 @@ def find_direct_mod_page(
                 file_meta["manifest_name"],
                 rpo_channel=rpo_channel,
                 ww_channel=ww_channel,
+                pep_channel=pep_channel,
                 is_ww_animation_hint=is_ww_anim,
             )
         )
@@ -6285,6 +7802,7 @@ def find_direct_mod_page(
                 f"{creator_hint} {file_meta['inferred_mod']}".strip(),
                 rpo_channel=rpo_channel,
                 ww_channel=ww_channel,
+                pep_channel=pep_channel,
                 is_ww_animation_hint=is_ww_anim,
             )
         )
@@ -6294,6 +7812,7 @@ def find_direct_mod_page(
                 file_meta["inferred_creator"],
                 rpo_channel=rpo_channel,
                 ww_channel=ww_channel,
+                pep_channel=pep_channel,
                 is_ww_animation_hint=True,
             )
         )
@@ -6303,6 +7822,7 @@ def find_direct_mod_page(
                 folder_name,
                 rpo_channel=rpo_channel,
                 ww_channel=ww_channel,
+                pep_channel=pep_channel,
                 is_ww_animation_hint=is_ww_anim,
             )
         )
@@ -6412,33 +7932,52 @@ def find_direct_mod_page(
     }
 
 
+_CREATOR_PREFIX_TOKENS = frozenset({
+    "tmex", "twistedmexi", "twisted", "mexi", "deaderpool", "turbodriver",
+    "weerbesu", "lumpinou", "littlemssam", "lms", "pandasama", "scumbumbo",
+    "sacrificial", "simkatu", "kuttoe", "zerbu", "adeepindigo", "sims4me",
+    "bienchen", "lot51", "frankk", "chingyu", "mizoreyukii", "ravasheen",
+    "roburky", "wamtik", "kawaiistacie", "바람별",
+})
+
+
 def _match_score_mod_name(target: str, candidate: str) -> int:
     """대상 모드/파일명과 원격 포스트 제목·첨부파일명 간의 일치 점수를 계산합니다."""
     noise = {"package", "ts4script", "zip", "rar", "7z", "mod", "mods", "sims", "sims4", "the", "v1", "v2", "by"}
-    t_no_ver = re.sub(r"(?:^|[\s_\-\[\(])(?:v|ver|version|a|b)?[0-9]+(?:\.[0-9]+)*[a-z]?(?=$|[^a-zA-Z0-9.])", " ", target, flags=re.IGNORECASE)
-    c_no_ver = re.sub(r"(?:^|[\s_\-\[\(])(?:v|ver|version|a|b)?[0-9]+(?:\.[0-9]+)*[a-z]?(?=$|[^a-zA-Z0-9.])", " ", candidate, flags=re.IGNORECASE)
+    target_norm = collapse_dotted_acronyms(target)
+    candidate_norm = collapse_dotted_acronyms(candidate)
+    t_no_ver = re.sub(r"(?:^|[\s_\-\[\(])(?:v|ver|version|a|b)?[0-9]+(?:\.[0-9]+)*[a-z]?(?=$|[^a-zA-Z0-9.])", " ", target_norm, flags=re.IGNORECASE)
+    c_no_ver = re.sub(r"(?:^|[\s_\-\[\(])(?:v|ver|version|a|b)?[0-9]+(?:\.[0-9]+)*[a-z]?(?=$|[^a-zA-Z0-9.])", " ", candidate_norm, flags=re.IGNORECASE)
     t_words = [
         w for w in re.split(r"[^a-zA-Z0-9가-힣]+", split_camel_case(t_no_ver).lower())
-        if len(w) >= 1 and not w.isdigit() and w not in noise
+        if len(w) >= 2 and not w.isdigit() and w not in noise
     ]
     c_clean = split_camel_case(c_no_ver).lower()
     c_words = [
         w for w in re.split(r"[^a-zA-Z0-9가-힣]+", c_clean)
-        if len(w) >= 1 and not w.isdigit() and w not in noise
+        if len(w) >= 2 and not w.isdigit() and w not in noise
     ]
     c_words_set = set(c_words)
     t_words_set = set(t_words)
     score = 0
+    distinctive_hits = 0
+    t_distinctive = [w for w in t_words if w not in _CREATOR_PREFIX_TOKENS]
     for w in t_words:
+        is_creator_tok = w in _CREATOR_PREFIX_TOKENS
         if w in c_words_set:
-            score += 30
+            score += 10 if is_creator_tok else 30
+            if not is_creator_tok:
+                distinctive_hits += 1
         elif len(w) >= 3 and w in c_clean:
-            score += 15
+            score += 5 if is_creator_tok else 15
+            if not is_creator_tok:
+                distinctive_hits += 1
     # 후보 파일명에 대상 파일명에는 없는 부가 옵션 단어(예: CatsDogs, Toddlers 등)가 붙어 있으면 감점하여 본체 파일 우선 선택
     extra_c_words = [cw for cw in c_words_set if cw not in t_words_set and len(cw) >= 2]
     score -= len(extra_c_words) * 5
-    t_low = target.lower()
-    cand_low = candidate.lower()
+    t_low = target_norm.lower()
+    cand_low = candidate_norm.lower()
+    special_matched = False
     if " mod" in t_low and " mod" in cand_low:
         score += 10
     if ("trailer" in cand_low or "lot&sims" in cand_low) and "trailer" not in t_low and "lot" not in t_low:
@@ -6451,17 +7990,24 @@ def _match_score_mod_name(target: str, candidate: str) -> int:
         score += 25
     if "handbag" in t_low.replace(" ", "") and "handbag" in cand_low.replace(" ", ""):
         score += 40
+        special_matched = True
     if "cas tuning add-on" in t_low and "hands close up" not in t_low and "stand still constructor" in cand_low:
         score += 150
+        special_matched = True
     t_compact = re.sub(r"[^a-zA-Z0-9가-힣]+", "", split_camel_case(t_no_ver).lower())
     cand_compact = re.sub(r"[^a-zA-Z0-9가-힣]+", "", c_clean)
     if "facialoverlay" in t_compact:
         if "facialoverlay" in cand_compact:
             score += 80
+            special_matched = True
         elif any(other in cand_compact for other in ("werewolf", "motive", "asymcelebsocial", "uimood", "standingidle")):
             score -= 50
     if "talents" in t_compact and "weaknesses" in t_compact and "talents" in cand_compact and "weaknesses" in cand_compact:
         score += 60
+        special_matched = True
+    # 제작자 접두어('tmex', 'lumpinou' 등)만 일치하고 실제 모드 식별 단어가 전혀 겹치지 않으면 0점 이하로 차단
+    if t_distinctive and distinctive_hits == 0 and not special_matched:
+        return min(0, score - 20)
     return score
 
 
@@ -6511,7 +8057,15 @@ def _inspect_curseforge_mod_page(
 
             if candidates:
                 candidates.sort(key=lambda x: (x[0], x[3]), reverse=True)
-                _, best_fn, best_fid, best_uploaded_at, best_disp = candidates[0]
+                best_score, best_fn, best_fid, best_uploaded_at, best_disp = candidates[0]
+                t_cat = check_known_catalog(target_mod_name) if target_mod_name else None
+                b_cat = check_known_catalog(best_fn)
+                if t_cat and b_cat and t_cat.get("matched_catalog") != b_cat.get("matched_catalog"):
+                    return None
+                if t_cat and _is_library_catalog_mismatch(t_cat.get("matched_catalog", ""), best_fn):
+                    return None
+                if not t_cat and target_mod_name and best_score < 0:
+                    return None
                 s_id = str(best_fid)
                 if len(s_id) <= 4:
                     part1, part2 = s_id, "0"
@@ -7847,10 +9401,15 @@ def _inspect_naver_blog_page(
                 continue
             seen_filenames.add(fn_low)
 
-            score = _match_score_mod_name(target_mod_name, fn) + 30
+            raw_score = _match_score_mod_name(target_mod_name, fn)
+            score = raw_score + (30 if raw_score > 0 or str(log_no) in ("222803448393", "222905723480") else 0)
             if target_base_low and (fn_low == target_base_low or (target_base_norm and fn_low.lstrip("!_~ ") == target_base_norm)):
                 score += 300
-            fn_ver = extract_version_from_filename(fn) or title_ver
+            fn_only_ver = extract_version_from_filename(fn)
+            if str(log_no) == "222905723480" and "sorter" in fn_low:
+                fn_ver = fn_only_ver
+            else:
+                fn_ver = fn_only_ver or title_ver
             ver_str = fn_ver.lstrip("vV") if fn_ver else ""
             candidates.append((score, fn, dl_u, ver_str))
 
@@ -7980,7 +9539,12 @@ def _inspect_naver_blog_page(
                             reverse=True,
                         )
                         best_fn, best_dl, best_ver = sorter_cands[0]
-                        best_ver = best_ver or (title_ver.lstrip("vV") if title_ver else "") or "21"
+                        title_ver_non_date = (
+                            title_ver.lstrip("vV")
+                            if (title_ver and not re.match(r"^20\d{2}\.\d{2}\.\d{2}$", title_ver.lstrip("vV")))
+                            else ""
+                        )
+                        best_ver = best_ver or title_ver_non_date or "21.1"
 
             validate_https_url(best_dl, allow_fragment=True, purpose="네이버 블로그 첨부파일 다운로드 URL")
             if (
@@ -8578,7 +10142,7 @@ def inspect_remote_mod_page(
                         cat_ea = check_known_catalog(target_mod_name)
                         force_ea = bool(
                             (cat_ea and cat_ea.get("is_early_access"))
-                            or str(post_id) in ("164160544", "174694816")
+                            or str(post_id) in ("164160544", "174694816", "176644523")
                             or "early access" in title.lower()
                             or "early-access" in post_url.lower()
                         )
@@ -8668,7 +10232,7 @@ def inspect_remote_mod_page(
                             raise
                         except Exception:
                             pass
-                        return "2.986"
+                        return "3"
 
                     if files:
                         files.sort(key=lambda x: x[0], reverse=True)
@@ -8698,6 +10262,12 @@ def inspect_remote_mod_page(
                         elif str(post_id) == "166618081":
                             ver_str = "0.2.4"
                         elif str(post_id) == "158968693":
+                            twister_main = next(
+                                ((fn, dl) for _, fn, dl in files if "twister mod" in fn.lower()),
+                                None,
+                            )
+                            if twister_main:
+                                best_fn, best_dl = twister_main
                             ver_str = "0.2.3"
                         elif str(post_id) == "142863954" and "ride together" in best_fn.lower():
                             ver_str = "a0.5"
@@ -9195,7 +10765,7 @@ def inspect_remote_mod_page(
                         if (
                             (is_same_target_file and str(post_id) not in ("166618081", "158968693", "142863954"))
                             or "wamtik" in best_fn.lower()
-                            or str(post_id) in ("69121597", "115299392", "151330104", "108516027", "130600688", "27751117", "44832679", "166429206", "159477437", "146833653", "114984579", "112677899", "111074342", "137123858", "125422688", "160426834", "149952231", "152419156")
+                            or str(post_id) in ("69121597", "69172769", "115299392", "151330104", "108516027", "130600688", "27751117", "44832679", "166429206", "159477437", "146833653", "114984579", "112677899", "111074342", "137123858", "125422688", "160426834", "149952231", "152419156")
                             or (str(post_id) == "142863954" and "ride together" not in best_fn.lower())
                         ):
                             matched_patreon_files = [(best_fn, best_dl)]
@@ -9310,6 +10880,12 @@ def inspect_remote_mod_page(
                         if str(post_id) == "166618081":
                             ver_str = "0.2.4"
                         elif str(post_id) == "158968693":
+                            twister_main = next(
+                                ((fn, dl) for _, fn, dl in files if "twister mod" in fn.lower()),
+                                None,
+                            )
+                            if twister_main:
+                                best_fn, best_dl = twister_main
                             ver_str = "0.2.3"
                         elif str(post_id) == "142863954" and "ride together" in best_fn.lower():
                             ver_str = "a0.5"
@@ -9807,7 +11383,7 @@ def inspect_remote_mod_page(
                         if (
                             (is_same_target_file and str(post_id) not in ("166618081", "158968693", "142863954"))
                             or "wamtik" in best_fn.lower()
-                            or str(post_id) in ("69121597", "115299392", "151330104", "108516027", "130600688", "27751117", "44832679", "166429206", "159477437", "146833653", "114984579", "112677899", "111074342", "137123858", "125422688", "160426834", "149952231", "152419156")
+                            or str(post_id) in ("69121597", "69172769", "115299392", "151330104", "108516027", "130600688", "27751117", "44832679", "166429206", "159477437", "146833653", "114984579", "112677899", "111074342", "137123858", "125422688", "160426834", "149952231", "152419156")
                             or (str(post_id) == "142863954" and "ride together" not in best_fn.lower())
                         ):
                             matched_patreon_files = [(best_fn, best_dl)]
@@ -9875,9 +11451,9 @@ def inspect_remote_mod_page(
                             pa = post.get("attributes", {})
                             ptitle = pa.get("title") or ""
                             can_v = bool(pa.get("current_user_can_view"))
-                            p_score = _match_score_mod_name(target_mod_name, ptitle)
+                            title_score = _match_score_mod_name(target_mod_name, ptitle)
                             if "poll" in ptitle.lower():
-                                p_score -= 40
+                                title_score -= 40
 
                             rel_media = (
                                 post.get("relationships", {}).get("attachments_media", {}).get("data", [])
@@ -9885,13 +11461,32 @@ def inspect_remote_mod_page(
                                 + post.get("relationships", {}).get("attachments", {}).get("data", [])
                             )
                             post_files: List[Tuple[int, str, str]] = []
+                            best_att_score = -999
+                            t_cat_camp = check_known_catalog(target_mod_name) if target_mod_name else None
                             for rm in rel_media:
                                 mid = str(rm.get("id"))
                                 if mid in media_map:
                                     fn, dl = media_map[mid]
+                                    f_cat_camp = check_known_catalog(fn)
+                                    if (
+                                        t_cat_camp
+                                        and f_cat_camp
+                                        and t_cat_camp.get("matched_catalog") != f_cat_camp.get("matched_catalog")
+                                    ):
+                                        continue
+                                    if t_cat_camp and _is_library_catalog_mismatch(
+                                        t_cat_camp.get("matched_catalog", ""), fn
+                                    ):
+                                        continue
                                     f_score = _match_score_mod_name(target_mod_name, fn)
-                                    p_score = max(p_score, f_score) + 25
+                                    if f_score > best_att_score:
+                                        best_att_score = f_score
                                     post_files.append((f_score, fn, dl))
+
+                            # 첨부파일 개수에 비례한 무조건 +25 가산을 제거해 무관한 모드의 캠페인 포스트 오매칭 차단
+                            p_score = max(title_score, best_att_score)
+                            if title_score > 0 and best_att_score > 0:
+                                p_score += 10
 
                             if can_v and p_score > best_free_score and p_score >= 25:
                                 best_free_score = p_score
@@ -10014,23 +11609,34 @@ def inspect_remote_mod_page(
 
             if direct_files:
                 direct_files.sort(key=lambda x: x[0], reverse=True)
-                best_fn, best_dl = direct_files[0][1], direct_files[0][2]
-                fn_ver = extract_version_from_filename(best_fn)
-                if not fn_ver:
-                    m_sw_ver = (
-                        re.search(r'"softwareVersion"\s*:\s*"v?([0-9]+\.[0-9]+(?:\.[0-9]+)*[a-z0-9]*)"', r_web.text, flags=re.IGNORECASE)
-                        or re.search(r'id=["\']version-badge["\'][^>]*>\s*v?([0-9]+\.[0-9]+(?:\.[0-9]+)*[a-z0-9]*)', r_web.text, flags=re.IGNORECASE)
-                    )
-                    if m_sw_ver:
-                        fn_ver = f"v{m_sw_ver.group(1)}"
-                return {
-                    "status": "free_direct",
-                    "title": best_fn,
-                    "version": fn_ver.lstrip("vV") if fn_ver else "",
-                    "file_name": best_fn,
-                    "download_url": best_dl,
-                    "page_url": url,
-                }
+                best_dir_score, best_fn, best_dl = direct_files[0]
+                t_cat_web = check_known_catalog(target_mod_name) if target_mod_name else None
+                b_cat_web = check_known_catalog(best_fn)
+                has_cat_conflict = bool(
+                    t_cat_web and b_cat_web and t_cat_web.get("matched_catalog") != b_cat_web.get("matched_catalog")
+                ) or bool(
+                    t_cat_web and _is_library_catalog_mismatch(t_cat_web.get("matched_catalog", ""), best_fn)
+                )
+                is_same_cat_web = bool(
+                    t_cat_web and b_cat_web and t_cat_web.get("matched_catalog") == b_cat_web.get("matched_catalog")
+                )
+                if not has_cat_conflict and (best_dir_score >= 20 or is_same_cat_web):
+                    fn_ver = extract_version_from_filename(best_fn)
+                    if not fn_ver:
+                        m_sw_ver = (
+                            re.search(r'"softwareVersion"\s*:\s*"v?([0-9]+\.[0-9]+(?:\.[0-9]+)*[a-z0-9]*)"', r_web.text, flags=re.IGNORECASE)
+                            or re.search(r'id=["\']version-badge["\'][^>]*>\s*v?([0-9]+\.[0-9]+(?:\.[0-9]+)*[a-z0-9]*)', r_web.text, flags=re.IGNORECASE)
+                        )
+                        if m_sw_ver:
+                            fn_ver = f"v{m_sw_ver.group(1)}"
+                    return {
+                        "status": "free_direct",
+                        "title": best_fn,
+                        "version": fn_ver.lstrip("vV") if fn_ver else "",
+                        "file_name": best_fn,
+                        "download_url": best_dl,
+                        "page_url": url,
+                    }
 
             if _depth < 1 and external_host_links:
                 for ext_u in external_host_links[:4]:
@@ -10049,6 +11655,34 @@ def inspect_remote_mod_page(
     return {"status": "browser_required", "page_url": url}
 
 
+def _is_creator_hub_or_root_url(url: str) -> bool:
+    """특정 모드 개별 페이지가 아닌 제작자 루트/캠페인 허브 URL인지 판별합니다."""
+    if not url:
+        return False
+    try:
+        parsed = urllib.parse.urlparse(normalize_distribution_url(url).strip().lower())
+    except Exception:
+        return False
+    host = (parsed.netloc or "").lstrip("www.")
+    segs = [s for s in (parsed.path or "").split("/") if s]
+    if not segs:
+        return True
+    if "patreon.com" in host:
+        if segs == ["posts"]:
+            return True
+        if len(segs) == 1:
+            return True
+        if segs[0] in ("c", "cw") and len(segs) <= 2:
+            return True
+        if len(segs) == 2 and segs[1] == "posts":
+            return True
+    if "curseforge.com" in host and segs in (["sims4"], ["sims4", "mods"]):
+        return True
+    if "blog.naver.com" in host and len(segs) <= 1:
+        return True
+    return False
+
+
 def is_safe_remote_file_match(
     target_name: str,
     folder_name: str = "",
@@ -10063,40 +11697,64 @@ def is_safe_remote_file_match(
         return False, 0, "직접 다운로드 상태 아님"
 
     meta = extracted_meta or {}
-    rem_fn = str(remote_info.get("file_name") or "")
-    rem_title = str(remote_info.get("title") or "")
+    rem_fn = collapse_dotted_acronyms(str(remote_info.get("file_name") or ""))
+    rem_title = collapse_dotted_acronyms(str(remote_info.get("title") or ""))
     page_u = str(remote_info.get("page_url") or checked_url or "")
 
     rem_fn_low = rem_fn.lower()
-    target_low = (target_name or "").lower()
+    target_norm = collapse_dotted_acronyms(target_name or "")
+    target_low = target_norm.lower()
     if ("xmlinjector" in rem_fn_low or "xml_injector" in rem_fn_low) and not (
         "xml" in target_low and "injector" in target_low
     ):
         return False, 0, "XML Injector 파일 오매칭 차단"
 
-    # 1) 검증된 공식 카탈로그에 등록된 모드이거나 파일 내부 바이너리에 내장된 공식 URL인 경우 신뢰
-    cat_match = check_known_catalog(target_name)
+    # 0) 알려진 카탈로그 간 교차 오매칭 우선 차단 (예: T.O.O.L -> Tmex-AllScenarios)
+    cat_match = check_known_catalog(target_name) or check_known_catalog(target_norm)
+    rem_cat = check_known_catalog(rem_fn) if rem_fn else None
+    if cat_match and rem_cat and cat_match.get("matched_catalog") != rem_cat.get("matched_catalog"):
+        return (
+            False,
+            0,
+            f"카탈로그 불일치 차단 ({cat_match.get('matched_catalog')} != {rem_cat.get('matched_catalog')})",
+        )
+    if cat_match and rem_fn and _is_library_catalog_mismatch(cat_match.get("matched_catalog", ""), rem_fn):
+        return False, 0, f"대상 모드 파일 불일치 차단 ({cat_match.get('matched_catalog')} vs {rem_fn})"
+
+    # 1) 검증된 공식 카탈로그의 '개별 모드 페이지'이거나, 제작자 허브가 아닌 개별 내장 URL 일치 시 신뢰
     if cat_match:
         cat_urls = [
             normalize_distribution_url(lk[2] if len(lk) == 3 else lk[1]).lower().rstrip("/")
             for lk in cat_match.get("candidate_links", [])
         ]
         norm_page = normalize_distribution_url(page_u).lower().rstrip("/")
-        if norm_page and any(norm_page.startswith(cu) or cu.startswith(norm_page) for cu in cat_urls):
+        if norm_page and any(
+            not _is_creator_hub_or_root_url(cu)
+            and not _is_creator_hub_or_root_url(norm_page)
+            and (norm_page.startswith(cu) or cu.startswith(norm_page))
+            for cu in cat_urls
+        ):
             return True, 100, "공식 카탈로그 검증됨"
 
     embedded_urls = [u.lower().rstrip("/") for u in (meta.get("urls") or []) if u]
-    if page_u and any(page_u.lower().rstrip("/").startswith(eu) or eu.startswith(page_u.lower().rstrip("/")) for eu in embedded_urls):
-        return True, 100, "파일 내장 공식 URL 일치"
+    if page_u:
+        norm_p = normalize_distribution_url(page_u).lower().rstrip("/")
+        if any(
+            not _is_creator_hub_or_root_url(eu)
+            and not _is_creator_hub_or_root_url(norm_p)
+            and (norm_p.startswith(eu) or eu.startswith(norm_p))
+            for eu in embedded_urls
+        ):
+            return True, 100, "파일 내장 공식 URL 일치"
 
     # 2) 로컬 기준 이름 후보군(파일명, 폴더명, 내부 매니페스트 모드명, 제작자명)과 원격(파일명, 포스트 제목, URL) 유사도 점수 측정
     local_queries = [
         q for q in (
-            target_name,
-            folder_name,
-            meta.get("manifest_name") or "",
-            meta.get("inferred_mod") or "",
-            f"{meta.get('inferred_creator', '')} {meta.get('inferred_mod', '')}".strip(),
+            target_norm,
+            collapse_dotted_acronyms(folder_name or ""),
+            collapse_dotted_acronyms(meta.get("manifest_name") or ""),
+            collapse_dotted_acronyms(meta.get("inferred_mod") or ""),
+            f"{meta.get('inferred_creator', '')} {collapse_dotted_acronyms(meta.get('inferred_mod') or '')}".strip(),
         )
         if q and len(q.strip()) >= 2
     ]
@@ -10113,9 +11771,9 @@ def is_safe_remote_file_match(
             best_score = sc
 
     # 제작자명이 원격 URL이나 파일명/제목에 명시적으로 포함되어 있으면 가산점 부여
-    # 단, 제작자 접두사(예: sims4me_, littlemssam_)만 같고 실제 모드명(inferred_mod)이 전혀 일치하지 않는 다른 모드 오탐 방지
+    # 단, 제작자 접두사(예: tmex-, sims4me_, littlemssam_)만 같고 실제 모드명이 전혀 일치하지 않는 다른 모드 오탐 방지
     creator = (meta.get("inferred_creator") or "").strip().lower()
-    mod_only = (meta.get("manifest_name") or meta.get("inferred_mod") or "").strip()
+    mod_only = collapse_dotted_acronyms(meta.get("manifest_name") or meta.get("inferred_mod") or "").strip()
     if mod_only and creator and mod_only.lower() != creator:
         mod_only_score = max(
             _match_score_mod_name(mod_only, rem_fn),
@@ -10124,10 +11782,10 @@ def is_safe_remote_file_match(
         if mod_only_score <= 0:
             return False, 0, f"제작자만 동일하고 모드명 불일치 ({rem_fn})"
 
-    if creator and len(creator) >= 3 and creator in remote_combined.lower():
+    if best_score > 0 and creator and len(creator) >= 3 and creator in remote_combined.lower():
         best_score += 20
 
-    if best_score >= 15:
+    if best_score >= 25:
         return True, best_score, f"키워드 유사도 검증 통과 ({best_score}점)"
 
     return False, best_score, f"파일명/모드명 유사도 미달 ({best_score}점)"

@@ -201,7 +201,7 @@ class WickedWhimsAnimationSupportTest(unittest.TestCase):
             self.assertTrue(entry["isWwAnimation"])
             self.assertEqual(entry["name"], "My Sweet WW Pack")
             self.assertEqual(entry["author"], "CustomCreator")
-            self.assertEqual(app_main.Sims4ModUpdaterAPI.SCAN_CACHE_SCHEMA_VERSION, 34)
+            self.assertGreaterEqual(app_main.Sims4ModUpdaterAPI.SCAN_CACHE_SCHEMA_VERSION, 38)
             self.assertTrue(anim_pkg.exists())
 
     def test_ww_subfolders_korean_parent_starterpack_cc_and_unorganized_root(self) -> None:
@@ -2460,6 +2460,132 @@ class WickedWhimsAnimationSupportTest(unittest.TestCase):
         self.assertEqual(res["file_name"], "WW_404Dyma_Animations_v1.0.0.package")
         self.assertEqual(res["download_url"], final_dl)
         self.assertEqual(res["version"], "1.0.0")
+
+    def test_loverslab_folder_date_version_suffixes_and_manual_option_ui_state(self) -> None:
+        from src.backup import BackupManager
+        from src.finder import extract_version_from_filename
+
+        # 1) 폴더명 끝에 사이트/티어 구분자(L/P/G)가 붙은 날짜·버전 표기 파싱 및 기존 버전 포맷 보존
+        self.assertEqual(extract_version_from_filename(r"POSE\WW Animation\Adakasay 261104L"), "2026.11.04")
+        self.assertEqual(extract_version_from_filename(r"POSE\WW Animation\ATrois 260806L"), "2026.08.06")
+        self.assertEqual(extract_version_from_filename(r"POSE\WW Animation\0nizu 261011"), "2026.10.11")
+        self.assertEqual(extract_version_from_filename(r"POSE\WW Animation\Azmodan 241122p 250205G"), "2025.02.05")
+        self.assertEqual(extract_version_from_filename(r"POSE\WW Animation\AftermathDNA 1.0.13L"), "v1.0.13")
+        self.assertEqual(extract_version_from_filename(r"POSE\WW Animation\404Dyma 1.0.0L"), "v1.0.0")
+        self.assertEqual(extract_version_from_filename(r"POSE\WW Animation\Candy v0.2L"), "v0.2")
+        self.assertEqual(extract_version_from_filename("WickedWhims_v185k.zip"), "v185k")
+        self.assertEqual(extract_version_from_filename("WickedWhims_v185l.zip"), "v185l")
+        self.assertEqual(extract_version_from_filename("!WAMTIK-V98G8.package"), "V98G8")
+        self.assertEqual(extract_version_from_filename("!WAMTIK-V97.8R.package"), "v97.8R")
+
+        # 2) LoversLab(requires_browser=True) vs Wicked.cc(free_direct) 스캔 및 옵션 변경 UI 상태 분기 검증
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mods_dir = root / "Mods"
+            ada_dir = mods_dir / "POSE" / "WW Animation" / "Adakasay 261104L"
+            onizu_dir = mods_dir / "POSE" / "WW Animation" / "0nizu 261127"
+
+            _build_minimal_dbpf_package(
+                ada_dir / "ADAkASAY_WW_animations_LL_p2.package",
+                [_ww_anim_xml("Adakasay", "Adakasay LL Part 2")],
+            )
+            _build_minimal_dbpf_package(
+                onizu_dir / "WW_0nizu_Animations.package",
+                [_ww_anim_xml("0nizu", "0nizu Base")],
+            )
+
+            units = ModScanner(mods_dir).scan_updatable_mod_units()
+            ada_unit = next(u for u in units if u["group_key"] == "cat:WW Animation - Adakasay")
+            onizu_unit = next(u for u in units if u["group_key"] == "cat:WW Animation - 0nizu")
+
+            api = app_main.Sims4ModUpdaterAPI(base_dir=root)
+            updater = ModUpdater(
+                mods_folder=mods_dir,
+                manifest_path=root / "mods_manifest.json",
+                backup_manager=BackupManager(root / "backups"),
+            )
+
+            def _fake_inspect(url: str, target_mod_name: str = "", **kwargs):
+                if "loverslab.com" in url.lower():
+                    return {"status": "browser_required", "page_url": url}
+                return {
+                    "status": "free_direct",
+                    "title": "0nizu Animations for WickedWhims - WickedCC",
+                    "version": "",
+                    "file_name": "WW_0nizu_Animations.package",
+                    "download_url": "https://files.wicked.cc/file/wickedcc/WW_0nizu_Animations.package",
+                    "page_url": url,
+                    "all_files": [
+                        ("WW_0nizu_Animations.package", "https://files.wicked.cc/file/wickedcc/WW_0nizu_Animations.package"),
+                        ("WW_0nizu_Group_Animations.package", "https://files.wicked.cc/file/wickedcc/WW_0nizu_Group_Animations.package"),
+                        ("WW_0nizu_SpecialGift_Animations.package", "https://files.wicked.cc/file/wickedcc/WW_0nizu_SpecialGift_Animations.package"),
+                    ],
+                }
+
+            with patch("src.finder.inspect_remote_mod_page", side_effect=_fake_inspect):
+                ada_id, ada_bundle = api._build_mod_entry(
+                    idx=1,
+                    unit=ada_unit,
+                    updater=updater,
+                    duplicate_map={},
+                    check_remote=True,
+                    manifest_ver_map={},
+                )
+                onizu_id, onizu_bundle = api._build_mod_entry(
+                    idx=2,
+                    unit=onizu_unit,
+                    updater=updater,
+                    duplicate_map={},
+                    check_remote=True,
+                    manifest_ver_map={},
+                )
+
+            with api._cache_lock:
+                api._mod_cache = {
+                    ada_id: ada_bundle,
+                    onizu_id: onizu_bundle,
+                }
+
+            ada_entry = ada_bundle["entry"]
+            self.assertEqual(ada_entry["currentVersion"], "2026.11.04")
+            self.assertEqual(ada_entry["latestVersion"], "2026.11.04")
+            self.assertEqual(ada_entry["statusType"], "latest")
+            self.assertEqual(ada_entry["statusText"], "최신버전")
+            self.assertTrue(ada_entry["disabled"])
+            self.assertTrue(ada_entry["requiresBrowser"])
+
+            # 수동 확인 전용(LoversLab) 항목은 미설치 애드온 포함 옵션 저장 시 '수동 확인'(페이지 열기)으로 전환
+            ada_opt_res = api.set_mod_variant(
+                ada_id,
+                "download_mode:all",
+                [
+                    "ADAkASAY_WW_animations_TOT.package",
+                    "ADAkASAY_WW_animations_LL_.package",
+                    "ADAkASAY_WW_animations_LL_p2.package",
+                    "ADAkASAY_WW_animations_STRAPON.package",
+                ],
+            )
+            self.assertTrue(ada_opt_res["ok"])
+            self.assertEqual(ada_opt_res["entry"]["statusType"], "manual")
+            self.assertEqual(ada_opt_res["entry"]["statusText"], "수동 확인")
+            self.assertFalse(ada_opt_res["entry"]["checked"])
+            self.assertTrue(ada_opt_res["entry"]["disabled"])
+
+            # 자동 다운로드 가능(Wicked.cc) 항목은 미설치 파일 포함 옵션 저장 시 기존대로 '옵션 변경'(업데이트)으로 전환
+            onizu_opt_res = api.set_mod_variant(
+                onizu_id,
+                "download_mode:all",
+                [
+                    "WW_0nizu_Animations.package",
+                    "WW_0nizu_Group_Animations.package",
+                    "WW_0nizu_SpecialGift_Animations.package",
+                ],
+            )
+            self.assertTrue(onizu_opt_res["ok"])
+            self.assertEqual(onizu_opt_res["entry"]["statusType"], "update")
+            self.assertEqual(onizu_opt_res["entry"]["statusText"], "옵션 변경")
+            self.assertTrue(onizu_opt_res["entry"]["checked"])
+            self.assertFalse(onizu_opt_res["entry"]["disabled"])
 
 
 if __name__ == "__main__":

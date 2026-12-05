@@ -1,6 +1,7 @@
 import datetime
 import hashlib
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -39,6 +40,10 @@ def build_executable() -> int:
     if ICON_PATH.exists() and ICON_PATH.is_file():
         icon_args = ["--icon", str(ICON_PATH)]
 
+    dist_dir = project_root / "배포용" / "dist" / "main"
+    dist_dir.mkdir(parents=True, exist_ok=True)
+    legacy_release_dist_dir = project_root / "배포용" / "Sims 4 Mod Auto Updater" / "dist" / "main"
+
     cmd = [
         sys.executable,
         "-m",
@@ -47,6 +52,8 @@ def build_executable() -> int:
         "--clean",
         "--onefile",
         "--windowed",
+        "--distpath",
+        str(dist_dir),
         "--collect-all",
         "webview",
         "--collect-data",
@@ -74,6 +81,7 @@ def build_executable() -> int:
 
     print("=" * 70)
     print(f"[Build] '{APP_NAME}.exe' 단일 실행 파일 빌드를 시작합니다...")
+    print(f"[Target] {dist_dir}")
     print(f"[Command] {' '.join(cmd)}")
     print("=" * 70)
 
@@ -83,7 +91,7 @@ def build_executable() -> int:
         return result.returncode
 
     exe_suffix = ".exe" if os.name == "nt" else ""
-    exe_path = project_root / "dist" / f"{APP_NAME}{exe_suffix}"
+    exe_path = dist_dir / f"{APP_NAME}{exe_suffix}"
     if not exe_path.exists():
         print(f"\n[Error] 빌드 결과 파일을 찾을 수 없습니다: {exe_path}")
         return 1
@@ -101,7 +109,7 @@ def build_executable() -> int:
     )
 
     root_checksum_path = project_root / "checksum.txt"
-    dist_checksum_path = project_root / "dist" / "checksum.txt"
+    dist_checksum_path = dist_dir / "checksum.txt"
     root_checksum_path.write_text(checksum_content, encoding="utf-8")
     dist_checksum_path.write_text(checksum_content, encoding="utf-8")
 
@@ -113,7 +121,17 @@ def build_executable() -> int:
 
     post_build_script = project_root / "generate_release_hash.py"
     if post_build_script.exists():
-        subprocess.run([sys.executable, str(post_build_script)], cwd=str(project_root), check=False)
+        subprocess.run([sys.executable, str(post_build_script), str(exe_path)], cwd=str(project_root), check=False)
+
+    if legacy_release_dist_dir.exists() and legacy_release_dist_dir.is_dir():
+        try:
+            shutil.copy2(exe_path, legacy_release_dist_dir / exe_path.name)
+            shutil.copy2(dist_checksum_path, legacy_release_dist_dir / "checksum.txt")
+            dist_rel_hash = dist_dir / "release_hash.txt"
+            if dist_rel_hash.exists():
+                shutil.copy2(dist_rel_hash, legacy_release_dist_dir / "release_hash.txt")
+        except Exception:
+            pass
 
     return 0
 

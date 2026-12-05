@@ -5,8 +5,8 @@
 
 사용 예시:
     python generate_release_hash.py
-    python generate_release_hash.py "배포용/Sims 4 Mod Auto Updater/dist/Sims4ModUpdater_v0.1.6.exe"
-    python generate_release_hash.py "배포용/Sims 4 Mod Auto Updater/dist/Sims4ModUpdater_v0.1.6.exe" -o "release_hash.txt"
+    python generate_release_hash.py "배포용/Sims 4 Mod Auto Updater/dist/Sims4ModUpdater_v0.1.7.exe"
+    python generate_release_hash.py "배포용/Sims 4 Mod Auto Updater/dist/Sims4ModUpdater_v0.1.7.exe" -o "release_hash.txt"
 """
 
 from __future__ import annotations
@@ -45,8 +45,12 @@ def _configure_utf8_console() -> None:
 def find_built_executable(base_dir: Path) -> Optional[Path]:
     """명시적인 .exe 경로가 주어지지 않았을 때 빌드 결과물 디렉터리(dist/)에서 최신 .exe 파일을 자동 탐색합니다."""
     candidate_dirs = [
+        base_dir / "배포용" / "dist" / "main",
+        base_dir / "배포용" / "Sims 4 Mod Auto Updater" / "dist" / "main",
         base_dir / "dist",
         base_dir / "배포용" / "Sims 4 Mod Auto Updater" / "dist",
+        Path.cwd() / "배포용" / "dist" / "main",
+        Path.cwd() / "배포용" / "Sims 4 Mod Auto Updater" / "dist" / "main",
         Path.cwd() / "dist",
         Path.cwd() / "배포용" / "Sims 4 Mod Auto Updater" / "dist",
     ]

@@ -1,5 +1,5 @@
 /**
- * Sims 4 Mod Auto Updater v0.1.6 - Web UI & pywebview Bridge Controller
+ * Sims 4 Mod Auto Updater v0.1.7 - Web UI & pywebview Bridge Controller
  */
 
 const DEFAULT_MODS = [];
@@ -720,9 +720,14 @@ document.addEventListener('DOMContentLoaded', () => {
         metaRowEl.appendChild(dlModeBtn);
       }
 
-      if (mod.optionModalMode === 'rpo_channel' || mod.optionModalMode === 'ww_channel') {
+      if (mod.optionModalMode === 'rpo_channel' || mod.optionModalMode === 'ww_channel' || mod.optionModalMode === 'pep_channel') {
         const isWwChannel = mod.optionModalMode === 'ww_channel';
-        const isFreeChannel = isWwChannel ? mod.wwChannel !== 'paid' : mod.rpoChannel === 'free';
+        const isPepChannel = mod.optionModalMode === 'pep_channel';
+        const isFreeChannel = isWwChannel
+          ? mod.wwChannel !== 'paid'
+          : isPepChannel
+            ? mod.pepChannel !== 'paid'
+            : mod.rpoChannel === 'free';
         const channelBtn = document.createElement('button');
         channelBtn.type = 'button';
         channelBtn.className = `mod-channel-pill ${isFreeChannel ? 'is-free' : 'is-early'}`;
@@ -732,7 +737,9 @@ document.addEventListener('DOMContentLoaded', () => {
           : '선배포 버전 ▾';
         channelBtn.title = isWwChannel
           ? 'WickedWhims 무료 버전(v185k) / 선배포 버전(v187.18) 전환'
-          : 'RPO Collection 선배포 버전 / 무료 버전 전환';
+          : isPepChannel
+            ? 'Perverted Expansion Pack 무료 버전(v3.0.1) / 선배포 버전(v4.8.0) 전환'
+            : 'RPO Collection 선배포 버전 / 무료 버전 전환';
         channelBtn.addEventListener('click', async (event) => {
           event.stopPropagation();
           if (isBusy) return;
@@ -1143,7 +1150,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
 
-    const isChannelMode = mod?.optionModalMode === 'rpo_channel' || mod?.optionModalMode === 'ww_channel';
+    const isChannelMode = mod?.optionModalMode === 'rpo_channel' || mod?.optionModalMode === 'ww_channel' || mod?.optionModalMode === 'pep_channel';
     const isMultiFileSelectMode = mod?.optionModalMode === 'multi_file_select';
     const primaryLow = String(mod.primaryFile || '').trim().toLowerCase();
     const initialChoice =
@@ -1392,6 +1399,7 @@ document.addEventListener('DOMContentLoaded', () => {
       ) {
         const isRpoChannelMode = targetMod.optionModalMode === 'rpo_channel';
         const isWwChannelMode = targetMod.optionModalMode === 'ww_channel';
+        const isPepChannelMode = targetMod.optionModalMode === 'pep_channel';
         const modalResult = await openOptionSelectModal(targetMod);
         if (!modalResult || !modalResult.selectedVariant) {
           setLog(`[${targetMod.name}] 옵션 선택이 취소되어 업데이트를 중단했습니다.`);
@@ -1436,7 +1444,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (
           (isRpoChannelMode && chosenVariant === 'rpo_channel:early_access') ||
-          (isWwChannelMode && chosenVariant === 'ww_channel:paid')
+          (isWwChannelMode && chosenVariant === 'ww_channel:paid') ||
+          (isPepChannelMode && chosenVariant === 'pep_channel:paid')
         ) {
           renderModList(currentMods);
           setLog(

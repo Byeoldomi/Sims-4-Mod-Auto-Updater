@@ -1,6 +1,7 @@
 import datetime
 import email.utils
 import hashlib
+import io
 import ipaddress
 import logging
 import os
@@ -12,6 +13,7 @@ import sys
 import tempfile
 import threading
 import time
+import unicodedata
 import urllib.parse
 import uuid
 import webbrowser
@@ -997,13 +999,235 @@ def safe_open_url(url: str) -> bool:
     return bool(webbrowser.open(url))
 
 
-def calculate_sha256(file_path: Path) -> str:
-    """파일의 SHA256 해시를 계산합니다."""
+SHA256_CHUNK_SIZE: int = 65536  # 64KB 청크 단위
+
+
+def calculate_sha256(file_path: Path, chunk_size: int = SHA256_CHUNK_SIZE) -> str:
+    """64KB 청크 단위로 스트리밍하여 파일의 SHA-256 해시를 계산합니다."""
+    effective_chunk = chunk_size if isinstance(chunk_size, int) and chunk_size > 0 else SHA256_CHUNK_SIZE
     sha = hashlib.sha256()
     with open(file_path, "rb") as f:
-        while chunk := f.read(8192):
+        while chunk := f.read(effective_chunk):
             sha.update(chunk)
-    return sha.hexdigest()
+    return sha.hexdigest().lower()
+
+
+_FILE_SHA256_CACHE: Dict[Tuple[str, int, int], str] = {}
+_FILE_SHA256_CACHE_LOCK = threading.Lock()
+_REMOTE_HASH_PROBE_CACHE: Dict[Tuple[str, str, str], Tuple[float, Dict[str, Any]]] = {}
+_REMOTE_HASH_PROBE_CACHE_LOCK = threading.Lock()
+_REMOTE_HASH_PROBE_TTL_SECONDS = 180.0
+
+
+def collapse_dotted_acronyms(text: str) -> str:
+    """'T.O.O.L', 'M.C.C.C' 같은 점 구분 영문 두문자어를 'TOOL', 'MCCC'로 병합합니다.
+    (버전 숫자 '1.2.3'이나 '.package' 확장자에는 영향을 주지 않습니다.)
+    """
+    raw = unicodedata.normalize("NFC", str(text or ""))
+    collapsed = re.sub(
+        r"(?<![A-Za-z0-9])((?:[A-Za-z]\.){1,}[A-Za-z])(?=\.(?:package|ts4script|zip|rar|7z)(?![A-Za-z0-9]))",
+        lambda m: m.group(1).replace(".", ""),
+        raw,
+        flags=re.IGNORECASE,
+    )
+    return re.sub(
+        r"(?<![A-Za-z0-9])(?:[A-Za-z]\.){1,}[A-Za-z]\.?(?![A-Za-z0-9])",
+        lambda m: m.group(0).replace(".", ""),
+        collapsed,
+    )
+
+
+def get_cached_file_sha256(file_path: Path) -> str:
+    """파일 경로·크기·mtime_ns 기반 메모리 캐시를 활용해 로컬 파일의 SHA-256 해시(소문자)를 반환합니다."""
+    try:
+        resolved = file_path.resolve()
+        st = resolved.stat()
+        cache_key = (str(resolved), int(st.st_size), int(st.st_mtime_ns))
+    except OSError:
+        return ""
+
+    with _FILE_SHA256_CACHE_LOCK:
+        cached = _FILE_SHA256_CACHE.get(cache_key)
+        if cached:
+            return cached
+
+    try:
+        digest = calculate_sha256(resolved)
+    except OSError:
+        return ""
+
+    with _FILE_SHA256_CACHE_LOCK:
+        if len(_FILE_SHA256_CACHE) >= 4096:
+            _FILE_SHA256_CACHE.clear()
+        _FILE_SHA256_CACHE[cache_key] = digest
+    return digest
+
+
+def extract_zip_member_sha256_map(
+    zip_path: Path,
+    check_base_dir: Optional[Path] = None,
+) -> Dict[str, str]:
+    """ZIP 아카이브 내부의 허용된 심즈4 모드 파일(.package, .ts4script)을 디스크에 풀지 않고
+    스트리밍으로 읽어 `{파일명_소문자: sha256_hex}` 매핑을 반환합니다.
+    """
+    if not zip_path.exists() or not zipfile.is_zipfile(zip_path):
+        return {}
+
+    base_dir = (check_base_dir or (zip_path.parent / "_zip_hash_probe")).resolve()
+    entries = validate_zip_entries(zip_path, base_dir)
+    member_hashes: Dict[str, str] = {}
+    total_read = 0
+
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        for info in entries:
+            if info.is_dir():
+                continue
+            leaf = _normalize_leaf_filename(info.filename)
+            if not leaf or leaf.lower() == "resource.cfg":
+                continue
+            if Path(leaf).suffix.lower() not in ALLOWED_MOD_WHITELIST_EXTENSIONS:
+                continue
+            sha = hashlib.sha256()
+            with zf.open(info, "r") as member_fp:
+                while chunk := member_fp.read(8192):
+                    total_read += len(chunk)
+                    if total_read > MAX_ZIP_TOTAL_UNCOMPRESSED_BYTES:
+                        raise ZipSlipSecurityError(
+                            "[보안 차단] 해시 검증 중 압축 해제 누적 용량이 허용 한도를 초과했습니다."
+                        )
+                    sha.update(chunk)
+            digest = sha.hexdigest().lower()
+            member_hashes[leaf.lower()] = digest
+            norm_key = normalize_mod_filename_key(leaf)
+            if norm_key and norm_key not in member_hashes:
+                member_hashes[norm_key] = digest
+
+    return member_hashes
+
+
+def probe_remote_mod_hashes(
+    download_url: str,
+    *,
+    page_url: Optional[str] = None,
+    target_mod_name: Optional[str] = None,
+    expected_file_name: Optional[str] = None,
+    force_refresh: bool = False,
+) -> Dict[str, Any]:
+    """원격 다운로드 URL의 실제 모드 바이너리를 임시 공간에 안전하게 수신하여 SHA-256 해시 맵을 산출합니다.
+    (단일 .package/.ts4script 파일 및 .zip 내부 모드 파일 모두 지원, HTML/PE 위장 파일 차단)
+    """
+    clean_url = (download_url or "").strip()
+    if not clean_url or "#free_member_file=" in clean_url:
+        return {"status": "skipped", "error": "direct download payload unavailable"}
+
+    try:
+        validate_https_url(clean_url, allow_fragment=True, purpose="원격 모드 해시 비교 검증")
+    except Exception as err:
+        return {"status": "error", "error": str(err)}
+
+    cache_key = (clean_url, (page_url or "").strip(), (expected_file_name or "").strip().lower())
+    now_ts = time.monotonic()
+    if not force_refresh:
+        with _REMOTE_HASH_PROBE_CACHE_LOCK:
+            cached_entry = _REMOTE_HASH_PROBE_CACHE.get(cache_key)
+            if cached_entry and (now_ts - cached_entry[0]) <= _REMOTE_HASH_PROBE_TTL_SECONDS:
+                return dict(cached_entry[1])
+
+    parsed_path = urllib.parse.unquote(urllib.parse.urlparse(clean_url).path or "")
+    url_leaf = _normalize_leaf_filename(parsed_path.split("/")[-1])
+    if Path(url_leaf).suffix.lower() in (".zip", ".package", ".ts4script", ".rar", ".7z"):
+        fallback_name = url_leaf
+    else:
+        fallback_name = _normalize_leaf_filename(expected_file_name or "") or url_leaf or "remote_probe.bin"
+
+    try:
+        with tempfile.TemporaryDirectory(prefix="s4mu_hash_probe_") as tmp_dir_str:
+            tmp_dir = Path(tmp_dir_str)
+            probe_path = tmp_dir / fallback_name
+            if not is_safe_subpath(probe_path, tmp_dir):
+                probe_path = tmp_dir / "remote_probe.bin"
+
+            download_file(
+                clean_url,
+                probe_path,
+                page_url=page_url,
+                target_mod_name=target_mod_name or expected_file_name or fallback_name,
+            )
+            if not probe_path.exists() or probe_path.stat().st_size == 0:
+                return {"status": "error", "error": "empty payload"}
+
+            with open(probe_path, "rb") as pf:
+                head = pf.read(512)
+            if head.startswith(b"MZ"):
+                quarantine_and_delete_archive(
+                    probe_path,
+                    offending_entry=probe_path.name,
+                    reason="원격 해시 검증 중 PE 실행 파일(MZ) 응답이 감지되었습니다.",
+                    temp_extract_dir=tmp_dir,
+                )
+                return {"status": "error", "error": "unexpected PE executable"}
+            head_strip = head.lstrip().lower()
+            if head_strip.startswith((b"<!doctype html", b"<html", b"<head", b"<script", b"<?xml")):
+                return {"status": "skipped", "error": "html response instead of binary"}
+
+            archive_sha256 = calculate_sha256(probe_path)
+            file_size = int(probe_path.stat().st_size)
+            suffix = Path(_normalize_leaf_filename(probe_path.name)).suffix.lower()
+
+            member_hashes: Dict[str, str] = {}
+            matched_file_sha256 = ""
+
+            if head.startswith(b"DBPF"):
+                matched_file_sha256 = archive_sha256
+                leaf_low = _normalize_leaf_filename(probe_path.name).lower()
+                if leaf_low:
+                    member_hashes[leaf_low] = archive_sha256
+                exp_low = _normalize_leaf_filename(expected_file_name or "").lower()
+                if exp_low:
+                    member_hashes[exp_low] = archive_sha256
+            elif zipfile.is_zipfile(probe_path):
+                with zipfile.ZipFile(probe_path, "r") as zf:
+                    has_nested_mod = any(
+                        not zi.is_dir()
+                        and Path(_normalize_leaf_filename(zi.filename)).suffix.lower() in ALLOWED_MOD_WHITELIST_EXTENSIONS
+                        and _normalize_leaf_filename(zi.filename).lower() != "resource.cfg"
+                        for zi in zf.infolist()
+                    )
+                if has_nested_mod and suffix != ".ts4script":
+                    member_hashes = extract_zip_member_sha256_map(probe_path, check_base_dir=tmp_dir)
+                    exp_low = _normalize_leaf_filename(expected_file_name or "").lower()
+                    exp_nk = normalize_mod_filename_key(expected_file_name or "")
+                    if exp_low and exp_low in member_hashes:
+                        matched_file_sha256 = member_hashes[exp_low]
+                    elif exp_nk and exp_nk in member_hashes:
+                        matched_file_sha256 = member_hashes[exp_nk]
+                    elif len(member_hashes) == 1:
+                        matched_file_sha256 = next(iter(member_hashes.values()))
+                else:
+                    validate_zip_entries(probe_path, tmp_dir)
+                    matched_file_sha256 = archive_sha256
+                    leaf_low = _normalize_leaf_filename(probe_path.name).lower()
+                    if leaf_low:
+                        member_hashes[leaf_low] = archive_sha256
+            else:
+                matched_file_sha256 = archive_sha256
+
+            result = {
+                "status": "ok",
+                "file_sha256": matched_file_sha256,
+                "archive_sha256": archive_sha256,
+                "member_hashes": member_hashes,
+                "file_size": file_size,
+                "file_name": probe_path.name,
+                "error": "",
+            }
+            with _REMOTE_HASH_PROBE_CACHE_LOCK:
+                if len(_REMOTE_HASH_PROBE_CACHE) >= 256:
+                    _REMOTE_HASH_PROBE_CACHE.clear()
+                _REMOTE_HASH_PROBE_CACHE[cache_key] = (time.monotonic(), dict(result))
+            return result
+    except Exception as err:
+        return {"status": "error", "error": str(err)}
 
 
 def download_file(
@@ -1191,10 +1415,41 @@ def verify_downloaded_mod_file(
 
     suffix = Path(_normalize_leaf_filename(file_path.name)).suffix.lower()
 
+    def _assert_catalog_compatibility(candidate_names: List[str]) -> None:
+        exp_target = unicodedata.normalize("NFC", str(expected_target_name or "")).strip()
+        if not exp_target or not candidate_names:
+            return
+        try:
+            from src.finder import check_known_catalog, _is_library_catalog_mismatch
+        except Exception:
+            return
+        exp_cat = check_known_catalog(exp_target) or {}
+        exp_cat_name = str(exp_cat.get("matched_catalog") or exp_cat.get("name") or "").strip()
+        if not exp_cat_name:
+            return
+
+        candidate_cats: List[str] = []
+        all_lib_mismatch = True
+        for cname in candidate_names:
+            if not _is_library_catalog_mismatch(exp_cat_name, cname):
+                all_lib_mismatch = False
+            c_cat = check_known_catalog(cname) or {}
+            c_cat_name = str(c_cat.get("matched_catalog") or c_cat.get("name") or "").strip()
+            if c_cat_name:
+                candidate_cats.append(c_cat_name)
+
+        if (candidate_cats and exp_cat_name not in candidate_cats) or all_lib_mismatch:
+            mismatch_label = ", ".join(sorted(set(candidate_cats))) or ", ".join(candidate_names[:2])
+            safe_remove(file_path)
+            raise ValueError(
+                f"다운로드된 파일({file_path.name})이 대상 모드('{exp_cat_name}')가 아닌 다른 모드('{mismatch_label}')로 판별되어 설치를 중단했습니다."
+            )
+
     if suffix == ".package":
         if not head.startswith(b"DBPF"):
             safe_remove(file_path)
             raise ValueError(f"'{file_path.name}' 파일이 유효한 심즈 4 .package(DBPF) 형식이 아닙니다.")
+        _assert_catalog_compatibility([_normalize_leaf_filename(file_path.name)])
         return
 
     if suffix == ".ts4script":
@@ -1203,6 +1458,7 @@ def verify_downloaded_mod_file(
             raise ValueError(f"'{file_path.name}' 파일이 유효한 심즈 4 .ts4script 아카이브 형식이 아닙니다.")
         # .ts4script 또한 ZIP 포맷이므로 내부 엔트리 헤더 보안 검증(경로 조작 + 위험 확장자 차단) 수행
         validate_zip_entries(file_path, check_base_dir)
+        _assert_catalog_compatibility([_normalize_leaf_filename(file_path.name)])
         return
 
     if suffix == ".zip":
@@ -1225,6 +1481,7 @@ def verify_downloaded_mod_file(
             raise ValueError(
                 f"압축 파일('{file_path.name}') 내부에 허용된 심즈 4 모드 파일(.package / .ts4script)이 포함되어 있지 않아 설치를 중단했습니다."
             )
+        _assert_catalog_compatibility(whitelisted_names)
         return
 
     if suffix in (".rar", ".7z"):
@@ -1250,13 +1507,13 @@ def normalize_mod_filename_key(filename: str) -> str:
     """모드 파일명에서 버전 번호 및 날짜 표기만 제거하여 업데이트 전/후 동일 모듈을 식별하는 정규화 키를 반환합니다.
     (예: 'Pandasama_ChildBirth_mod_v1.972.package' -> 'pandasama_childbirth_mod.package')
     """
-    raw_name = Path(str(filename or "").replace("\\", "/")).name.strip()
+    raw_name = Path(unicodedata.normalize("NFC", str(filename or "")).replace("\\", "/")).name.strip()
     if not raw_name:
         return ""
 
     p = Path(raw_name)
     ext = p.suffix.lower()
-    stem = p.stem
+    stem = collapse_dotted_acronyms(p.stem)
 
     # 0) 로드 순서 우선순위용 선행 특수기호(!, _, ~ 등) 및 스타일 변형 번호(_v1~_v3 on canvas_frame_override) 정규화
     stem = re.sub(r"^[!_~\s]+", "", stem)
@@ -1635,6 +1892,9 @@ _RENAME_NOISE_OR_CREATOR_TOKENS: FrozenSet[str] = frozenset({
     "script", "scripts", "tuning", "core", "main", "base", "required",
     "optional", "addon", "mts", "scumbumbo", "sacrificial", "littlemssam",
     "lumpinou", "simkatu", "turbodriver", "weerbesu", "twistedmexi",
+    "tmex", "twisted", "mexi", "deaderpool", "pandasama", "kuttoe", "zerbu",
+    "adeepindigo", "sims4me", "bienchen", "lot51", "frankk", "chingyu",
+    "mizoreyukii", "ravasheen", "roburky", "wamtik", "바람별",
 })
 
 
@@ -1643,7 +1903,7 @@ def _extract_distinctive_mod_tokens(filename: str) -> set[str]:
     raw_leaf = _normalize_leaf_filename(filename)
     if not raw_leaf:
         return set()
-    stem = Path(raw_leaf).stem
+    stem = collapse_dotted_acronyms(unicodedata.normalize("NFC", Path(raw_leaf).stem))
     stem = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", stem)
     stem = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", stem)
     stem_low = stem.lower()
@@ -1967,12 +2227,31 @@ def _verify_and_move_whitelisted_files(
             )
         planned_moves.append((src_file, dest_file))
 
-    # 2단계: 새 버전 파일 배치 전 기존 구버전/동일 대상 파일 먼저 백업 및 안전 제거
+    # 2단계: 동일 대상 파일이 이미 동일한 SHA-256 해시로 설치되어 있으면 불필요한 백업·제거·재배치를 건너뜀
+    filtered_moves: List[Tuple[Path, Path]] = []
+    skipped_same_hash_files: List[Path] = []
+    skipped_same_hash_res: set[Path] = set()
+    for src_file, dest_file in planned_moves:
+        if dest_file.exists() and dest_file.is_file() and not dest_file.is_symlink():
+            src_sha = get_cached_file_sha256(src_file)
+            dest_sha = get_cached_file_sha256(dest_file)
+            if src_sha and dest_sha and src_sha == dest_sha:
+                safe_remove(src_file)
+                if dest_file not in skipped_same_hash_files:
+                    skipped_same_hash_files.append(dest_file)
+                try:
+                    skipped_same_hash_res.add(dest_file.resolve())
+                except OSError:
+                    pass
+                continue
+        filtered_moves.append((src_file, dest_file))
+
+    # 2.5단계: 새 버전 파일 배치 전 기존 구버전/동일 카탈로그 파일 먼저 백업 및 안전 제거 (동일 해시 보존 대상 제외)
     removed_res: set[Path] = set()
     for old_f in superseded_files:
         try:
             old_res = old_f.resolve()
-            if old_res in removed_res:
+            if old_res in skipped_same_hash_res or old_res in removed_res:
                 continue
             removed_res.add(old_res)
         except OSError:
@@ -1981,15 +2260,15 @@ def _verify_and_move_whitelisted_files(
             pre_remove_callback(old_f)
         safe_remove(old_f)
 
-    for _, dest_file in planned_moves:
+    for _, dest_file in filtered_moves:
         if dest_file.exists() or dest_file.is_symlink():
             if pre_remove_callback is not None and dest_file.exists():
                 pre_remove_callback(dest_file)
             safe_remove(dest_file)
 
     # 3단계: 검증된 새 버전 파일 배치
-    moved_files: List[Path] = []
-    for src_file, dest_file in planned_moves:
+    moved_files: List[Path] = list(skipped_same_hash_files)
+    for src_file, dest_file in filtered_moves:
         dest_file.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(src_file), str(dest_file))
         if dest_file not in moved_files:
