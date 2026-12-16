@@ -36,7 +36,7 @@ class ConfigManager:
             "backup_folder": "backups",
             "auto_backup": True,
             "manifest_path": "mods_manifest.json",
-            "rpo_channel": "early_access",
+            "rpo_channel": "free",
             "ww_channel": "free",
             "pep_channel": "free",
             "scan_subfolder": "",
@@ -93,8 +93,8 @@ class ConfigManager:
 
     @property
     def rpo_channel(self) -> str:
-        val = str(self.config.get("rpo_channel") or "early_access").strip().lower()
-        return "free" if val == "free" else "early_access"
+        val = str(self.config.get("rpo_channel") or "free").strip().lower()
+        return "early_access" if val == "early_access" else "free"
 
     def set_rpo_channel(self, channel: str) -> str:
         normalized = "free" if str(channel or "").strip().lower() == "free" else "early_access"

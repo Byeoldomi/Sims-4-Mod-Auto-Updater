@@ -1,5 +1,5 @@
 /**
- * Sims 4 Mod Auto Updater v0.1.7 - Web UI & pywebview Bridge Controller
+ * Sims 4 Mod Auto Updater v0.1.8 - Web UI & pywebview Bridge Controller
  */
 
 const DEFAULT_MODS = [];
@@ -1815,45 +1815,117 @@ document.addEventListener('DOMContentLoaded', () => {
   // 초기 화면 렌더링 (하드코딩된 예시 데이터 없이 빈 로딩 상태로 시작 후 pywebview 준비 시 실제 로컬 폴더 반영)
   renderModList(currentMods);
 
-  // pywebview 환경 준비 시 2단계 비차단 스캔 (1단계: 로컬 0.5초 즉시 표시 -> 2단계: 백그라운드 병렬 원격 조회)
-  window.addEventListener('pywebviewready', async () => {
-    if (!hasPywebview()) return;
+  // pywebview 환경 준비 시 비차단 초기화 (1단계: 경로/캐시 즉시 표시 -> 2단계: 로컬 스캔 -> 3단계: 원격 병렬 조회)
+  let hasBootstrapped = false;
+  let pywebviewPollId = null;
+
+  const bootstrapPywebview = async () => {
+    if (hasBootstrapped || !hasPywebview()) return;
+    hasBootstrapped = true;
+    if (pywebviewPollId) {
+      clearInterval(pywebviewPollId);
+      pywebviewPollId = null;
+    }
+
     const initToken = ++activeScanToken;
     try {
       const state = await window.pywebview.api.get_initial_state();
       if (initToken !== activeScanToken) {
         return;
       }
-      isInitializing = false;
+
       if (state?.mods_folder || state?.scan_target_path) {
         applyFolderScopeUI(
           state?.mods_folder || '',
           state?.scan_subfolder || '',
           state?.scan_target_path || ''
         );
+      } else if (modFolderPath) {
+        modFolderPath.textContent = 'Mods 폴더를 찾을 수 없습니다 ([폴더 변경]으로 지정해 주세요)';
+        modFolderPath.title = 'Mods 폴더를 찾을 수 없습니다.';
       }
-      // 빈 폴더([])인 경우에도 가상 샘플 데이터를 남기지 않고 실제 상태를 그대로 반영
-      if (Array.isArray(state?.mods)) {
-        renderModList(state.mods);
-      } else {
-        renderModList([]);
-      }
+
       if (state?.message) {
         setLog(state.message);
       }
+
       if (state?.cached) {
+        isInitializing = false;
+        renderModList(Array.isArray(state?.mods) ? state.mods : []);
         if (progressBar) progressBar.style.width = '100%';
         setWittyQuote(getNextCompleteQuote(), 'complete');
-      } else if (state?.needs_remote_scan) {
-        await runRemoteScan({ force: true, scanToken: initToken });
+        return;
       }
-    } catch (_) {
+
+      if (state?.needs_local_scan) {
+        // 경로를 먼저 화면에 표시한 상태에서 로컬 스캔 진행 표시
+        setLoading(true, getScopeLoadingMessage('local'), 'scan');
+        renderModList([]);
+
+        const localRes = await window.pywebview.api.scan_mods(false);
+        if (initToken !== activeScanToken || localRes?.superseded) {
+          return;
+        }
+
+        isInitializing = false;
+        if (localRes?.mods_folder || localRes?.scan_target_path) {
+          applyFolderScopeUI(
+            localRes?.mods_folder || state?.mods_folder || '',
+            localRes?.scan_subfolder ?? state?.scan_subfolder ?? '',
+            localRes?.scan_target_path || state?.scan_target_path || ''
+          );
+        }
+
+        const localMods = Array.isArray(localRes?.mods) ? localRes.mods : [];
+        renderModList(localMods);
+        if (localRes?.message) {
+          setLog(localRes.message);
+        }
+
+        if (localMods.length > 0) {
+          await runRemoteScan({ force: true, scanToken: initToken });
+        } else {
+          if (progressBar) progressBar.style.width = '0%';
+          setLoading(false, '', { doneQuote: getNextCompleteQuote(), tone: 'complete' });
+        }
+        return;
+      }
+
+      isInitializing = false;
+      renderModList(Array.isArray(state?.mods) ? state.mods : []);
+      if (state?.needs_remote_scan) {
+        await runRemoteScan({ force: true, scanToken: initToken });
+      } else if (!state?.ok) {
+        setWittyQuote(SIMS4_QUOTES.error[0], 'error');
+      }
+    } catch (err) {
       if (initToken !== activeScanToken) return;
       isInitializing = false;
+      if (modFolderPath && modFolderPath.textContent.includes('확인 중')) {
+        modFolderPath.textContent = '폴더 경로 불러오기 실패 ([폴더 변경] 또는 [새로고침]을 시도해 주세요)';
+        modFolderPath.title = String(err || '');
+      }
       renderModList([]);
-      setWittyQuote(SIMS4_QUOTES.error[0], 'error');
+      setLog(`초기화 중 오류가 발생했습니다: ${err}`);
+      setLoading(false, '', { doneQuote: SIMS4_QUOTES.error[0], tone: 'error' });
     }
-  });
+  };
+
+  if (hasPywebview()) {
+    bootstrapPywebview();
+  } else {
+    window.addEventListener('pywebviewready', bootstrapPywebview, { once: true });
+    let pollElapsedMs = 0;
+    pywebviewPollId = setInterval(() => {
+      pollElapsedMs += 200;
+      if (hasPywebview()) {
+        bootstrapPywebview();
+      } else if (pollElapsedMs >= 10000) {
+        clearInterval(pywebviewPollId);
+        pywebviewPollId = null;
+      }
+    }, 200);
+  }
 
   const onBackendProgress = (payload) => {
     if (!payload) return;
