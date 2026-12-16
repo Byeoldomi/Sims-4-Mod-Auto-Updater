@@ -97,7 +97,7 @@ class ConfigManager:
         return "early_access" if val == "early_access" else "free"
 
     def set_rpo_channel(self, channel: str) -> str:
-        normalized = "free" if str(channel or "").strip().lower() == "free" else "early_access"
+        normalized = "early_access" if str(channel or "").strip().lower() == "early_access" else "free"
         self.config["rpo_channel"] = normalized
         self.save()
         return normalized

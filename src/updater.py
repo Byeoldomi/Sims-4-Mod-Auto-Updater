@@ -237,7 +237,7 @@ class ModUpdater:
         api_url = f"https://api.github.com/repos/{repo_clean}/releases/latest"
         validate_https_url(api_url, allow_fragment=False, purpose="GitHub 원격 카탈로그 조회")
         headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Sims4ModAutoUpdater/0.1.7",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Sims4ModAutoUpdater/0.1.8",
             "Accept": "application/vnd.github.v3+json"
         }
         try:
@@ -304,7 +304,7 @@ class ModUpdater:
         url = "https://deaderpool-mccc.com/downloads.html"
         validate_https_url(url, allow_fragment=False, purpose="MCCC 공식 카탈로그 조회")
         headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Sims4ModAutoUpdater/0.1.7"
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Sims4ModAutoUpdater/0.1.8"
         }
 
         try:
@@ -812,6 +812,8 @@ class ModUpdater:
                     custom_release_notes = finder_res.get("release_notes", "")
                     is_paid_catalog = bool(finder_res.get("is_paid"))
                     is_early_access_catalog = bool(finder_res.get("is_early_access"))
+                    if not is_early_access_catalog and rpo_channel == "early_access":
+                        rpo_channel = "free"
                     requires_option_modal = bool(finder_res.get("requires_option_modal"))
                     option_modal_mode = str(finder_res.get("option_modal_mode") or "")
                     option_modal_prompt = str(finder_res.get("option_modal_prompt") or "")
@@ -1048,6 +1050,14 @@ class ModUpdater:
                     return rem_ver or "v2.8.1"
                 if ("ai chat" in folder_low or "aichat" in folder_low or "sims4_ai_chat" in t_name_low or "sims 4 ai chat" in t_name_low) and "byok" not in t_name_low:
                     return rem_ver or "v2.9.0"
+                if (
+                    "dramagenerator" in t_name_low
+                    or "drama_generator" in t_name_low
+                    or "drama generator" in t_name_low
+                    or "dramagenerator" in folder_low
+                    or "drama generator" in folder_low
+                ):
+                    return rem_ver or "v1.24"
                 if "volleyball" in folder_low or "volleyball" in (target_name or "").lower():
                     return "v0.2.4"
                 if "twister" in folder_low or "twister" in (target_name or "").lower():

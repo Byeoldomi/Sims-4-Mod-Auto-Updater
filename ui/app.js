@@ -738,7 +738,7 @@ document.addEventListener('DOMContentLoaded', () => {
         channelBtn.title = isWwChannel
           ? 'WickedWhims 무료 버전(v185k) / 선배포 버전(v187.18) 전환'
           : isPepChannel
-            ? 'Perverted Expansion Pack 무료 버전(v3.0.1) / 선배포 버전(v4.8.0) 전환'
+            ? 'Perverted Expansion Pack 무료 버전(v3.0.1) / 선배포 버전(v4.9.0) 전환'
             : 'RPO Collection 선배포 버전 / 무료 버전 전환';
         channelBtn.addEventListener('click', async (event) => {
           event.stopPropagation();
@@ -1050,6 +1050,8 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       if (res?.error) {
+        isInitializing = false;
+        if (currentMods.length === 0) renderModList(currentMods);
         setLog(`스캔 오류: ${res.error}`);
         setLoading(false, '', {
           doneQuote: SIMS4_QUOTES.error[0],
@@ -1076,6 +1078,8 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     } catch (err) {
       if (myToken !== activeScanToken) return;
+      isInitializing = false;
+      if (currentMods.length === 0) renderModList(currentMods);
       setLog(`스캔 중 오류가 발생했습니다: ${err}`);
       setLoading(false, '', {
         doneQuote: SIMS4_QUOTES.error[0],
@@ -1668,7 +1672,9 @@ document.addEventListener('DOMContentLoaded', () => {
           const res = await window.pywebview.api.select_scan_subfolder();
           if (res?.cancelled) return;
           const nextToken = ++activeScanToken;
+          isInitializing = false;
           if (res?.error) {
+            if (currentMods.length === 0) renderModList(currentMods);
             setLog(`하위 폴더 지정 오류: ${res.error}`);
             setLoading(false, '', { doneQuote: SIMS4_QUOTES.error[0], tone: 'error' });
             return;
@@ -1691,6 +1697,8 @@ document.addEventListener('DOMContentLoaded', () => {
             setLoading(false, '', { doneQuote: getNextCompleteQuote(), tone: 'complete' });
           }
         } catch (err) {
+          isInitializing = false;
+          if (currentMods.length === 0) renderModList(currentMods);
           setLog(`하위 폴더 지정 중 오류가 발생했습니다: ${err}`);
           setLoading(false, '', { doneQuote: SIMS4_QUOTES.error[0], tone: 'error' });
         }
@@ -1713,7 +1721,10 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
           const nextToken = ++activeScanToken;
           const res = await window.pywebview.api.set_scan_subfolder('');
+          if (nextToken !== activeScanToken) return;
+          isInitializing = false;
           if (res?.error) {
+            if (currentMods.length === 0) renderModList(currentMods);
             setLog(`전체 보기 전환 오류: ${res.error}`);
             setLoading(false, '', { doneQuote: SIMS4_QUOTES.error[0], tone: 'error' });
             return;
@@ -1736,6 +1747,8 @@ document.addEventListener('DOMContentLoaded', () => {
             setLoading(false, '', { doneQuote: getNextCompleteQuote(), tone: 'complete' });
           }
         } catch (err) {
+          isInitializing = false;
+          if (currentMods.length === 0) renderModList(currentMods);
           setLog(`전체 보기 전환 중 오류가 발생했습니다: ${err}`);
           setLoading(false, '', { doneQuote: SIMS4_QUOTES.error[0], tone: 'error' });
         }
@@ -1755,7 +1768,9 @@ document.addEventListener('DOMContentLoaded', () => {
           const res = await window.pywebview.api.select_mods_folder();
           if (res?.cancelled) return;
           const nextToken = ++activeScanToken;
+          isInitializing = false;
           if (res?.error) {
+            if (currentMods.length === 0) renderModList(currentMods);
             setLog(`폴더 변경 오류: ${res.error}`);
             setLoading(false, '', { doneQuote: SIMS4_QUOTES.error[0], tone: 'error' });
             return;
@@ -1780,6 +1795,8 @@ document.addEventListener('DOMContentLoaded', () => {
             setLoading(false, '', { doneQuote: getNextCompleteQuote(), tone: 'complete' });
           }
         } catch (err) {
+          isInitializing = false;
+          if (currentMods.length === 0) renderModList(currentMods);
           setLog(`폴더 변경 중 오류가 발생했습니다: ${err}`);
           setLoading(false, '', { doneQuote: SIMS4_QUOTES.error[0], tone: 'error' });
         }
@@ -1859,7 +1876,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (state?.needs_local_scan) {
         // 경로를 먼저 화면에 표시한 상태에서 로컬 스캔 진행 표시
-        setLoading(true, getScopeLoadingMessage('local'), 'scan');
+        setLoading(true, getScopeLoadingMessage('local'), {
+          category: getScanQuoteCategory(),
+          mode: 'scan',
+        });
         renderModList([]);
 
         const localRes = await window.pywebview.api.scan_mods(false);
@@ -1874,6 +1894,18 @@ document.addEventListener('DOMContentLoaded', () => {
             localRes?.scan_subfolder ?? state?.scan_subfolder ?? '',
             localRes?.scan_target_path || state?.scan_target_path || ''
           );
+        }
+
+        if (localRes?.error || localRes?.ok === false) {
+          renderModList([]);
+          setLog(
+            localRes?.error
+              ? `로컬 스캔 오류: ${localRes.error}`
+              : localRes?.message || '로컬 모드 폴더 스캔에 실패했습니다.'
+          );
+          if (progressBar) progressBar.style.width = '0%';
+          setLoading(false, '', { doneQuote: SIMS4_QUOTES.error[0], tone: 'error' });
+          return;
         }
 
         const localMods = Array.isArray(localRes?.mods) ? localRes.mods : [];

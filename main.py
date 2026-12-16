@@ -65,7 +65,7 @@ def resolve_ui_entry() -> Path:
 class Sims4ModUpdaterAPI:
     """pywebview 프론트엔드(ui/app.js)와 Python 백엔드(src/*)를 연결하는 엔드포인트 클래스."""
 
-    SCAN_CACHE_SCHEMA_VERSION = 38
+    SCAN_CACHE_SCHEMA_VERSION = 39
 
     @staticmethod
     def _is_variant_installed(vc: Dict[str, Any], unit_names_low: set[str]) -> bool:
@@ -696,6 +696,8 @@ class Sims4ModUpdaterAPI:
         is_rpo_collection = (
             catalog_hit.get("matched_catalog") == "Relationship & Pregnancy Overhaul (RPO Collection)"
         )
+        if is_rpo_collection and not catalog_hit.get("is_early_access"):
+            rpo_channel = "free"
         is_wickedwhims_catalog = catalog_hit.get("matched_catalog") == "WickedWhims"
         is_pep_catalog = catalog_hit.get("matched_catalog") == "Perverted Expansion Pack"
         fn_ver = (
@@ -815,14 +817,22 @@ class Sims4ModUpdaterAPI:
 
         # 명시적 버전 번호(예: v1.38, v1, v1.677, v2.0.12.0, v3.0.3)가 존재할 경우 날짜로 대체하지 않음
         if not local_ver:
+            meta_ver_cand = meta.get("version")
+            if (
+                is_rpo_collection
+                and rpo_channel == "free"
+                and not bin_ver
+                and str(meta_ver_cand or "").strip() == str(catalog_hit.get("version") or "").strip()
+            ):
+                meta_ver_cand = ""
             ver_cands = (
-                (meta.get("version"), manifest_fallback_raw)
+                (meta_ver_cand, manifest_fallback_raw)
                 if (
                     (is_rpo_collection and rpo_channel == "free")
                     or (is_wickedwhims_catalog and ww_channel == "paid")
                     or (is_pep_catalog and pep_channel == "paid")
                 )
-                else (catalog_hit.get("version"), meta.get("version"), manifest_fallback_raw)
+                else (catalog_hit.get("version"), meta_ver_cand, manifest_fallback_raw)
             )
             for cand_ver in ver_cands:
                 if cand_ver and self._is_explicit_version_token(str(cand_ver)):
