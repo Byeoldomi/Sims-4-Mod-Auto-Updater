@@ -63,18 +63,19 @@ def _build_minimal_ts4script(dest_path: Path, module_name: str = "dummy_mod/__in
 
 class XmlInjectorHotfixRegressionTest(unittest.TestCase):
     def test_teleport_any_sim_is_not_matched_as_xml_injector(self) -> None:
-        for fname in (
-            "MTS_Scumbumbo_TeleportAnySim_Script.ts4script",
-            "MTS_Scumbumbo_TeleportAnySim.package",
-            "Scumbumbo_TeleportAnySim.package",
-        ):
-            self.assertIsNone(check_known_catalog(fname), f"오매칭 발생: {fname}")
-            res = find_direct_mod_page(fname)
-            self.assertNotEqual(
-                res.get("diagnostics", {}).get("matched_catalog"),
-                "XML Injector",
-                f"find_direct_mod_page 오매칭: {fname}",
-            )
+        with patch("src.finder.search_and_rank_distribution_links", return_value=[]):
+            for fname in (
+                "MTS_Scumbumbo_TeleportAnySim_Script.ts4script",
+                "MTS_Scumbumbo_TeleportAnySim.package",
+                "Scumbumbo_TeleportAnySim.package",
+            ):
+                self.assertIsNone(check_known_catalog(fname), f"오매칭 발생: {fname}")
+                res = find_direct_mod_page(fname)
+                self.assertNotEqual(
+                    res.get("diagnostics", {}).get("matched_catalog"),
+                    "XML Injector",
+                    f"find_direct_mod_page 오매칭: {fname}",
+                )
 
         xml_res = check_known_catalog("XmlInjector_Script_v4.ts4script")
         self.assertIsNotNone(xml_res)

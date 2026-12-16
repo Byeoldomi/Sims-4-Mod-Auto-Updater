@@ -2029,7 +2029,7 @@ KNOWN_CATALOG = [
         "name": "Sims 4 AI Chat",
         "creator": "VirtualConsciousnessLabs",
         "mod_title": "Sims 4 AI Chat",
-        "version": "2.9.0",
+        "version": "2.7.0",
         "links": [
             ("Patreon (공식)", "Sims 4 AI Chat v2.9.0 | Virtual Consciousness Labs", "https://www.patreon.com/VirtualConsciousnessLabs/posts/sims-4-ai-chat-9-178225485"),
             ("제작자 공식 사이트", "Sims 4 AI Chat v2.9.0 | Virtual Consciousness Labs", "https://sims4ai.virtualconscious.com/#install"),
@@ -3089,9 +3089,9 @@ KNOWN_CATALOG = [
         "override_mod_title": True,
         "version": "2026.11.10",
         "is_paid": True,
-        "release_notes": "유료 상품이어서 자동 다운로드가 불가능합니다. (Patreon 공식 링크)",
+        "release_notes": "선배포 버전이어서 자동 다운로드가 불가능합니다. (Patreon 공식 링크)",
         "links": [
-            ("Patreon (유료 상품)", "Bouncing Sims 4 | WalkingBounce", "https://www.patreon.com/TonicSims/posts/bouncing-sims-4-174891794")
+            ("Patreon (선배포)", "Bouncing Sims 4 | WalkingBounce", "https://www.patreon.com/TonicSims/posts/bouncing-sims-4-174891794")
         ]
     },
     {
@@ -3125,7 +3125,7 @@ KNOWN_CATALOG = [
         "name": "Drama Generator",
         "creator": "Pandasama",
         "mod_title": "Drama Generator",
-        "version": "1.24",
+        "version": "1.23",
         "links": [
             ("Pandasama Official (공식)", "Drama Generator Mod | Pandasama", "https://www.pandasama.com/drama-generator-mod/#downloads")
         ]
@@ -7096,7 +7096,7 @@ def check_known_catalog(
     def _build_catalog_hit(item: Dict[str, Any]) -> Dict[str, Any]:
         is_rpo_free = (
             item.get("name") == "Relationship & Pregnancy Overhaul (RPO Collection)"
-            and rpo_mode == "free"
+            and (rpo_mode == "free" or not item.get("is_early_access"))
         )
         is_ww_paid = (
             item.get("name") == "WickedWhims"

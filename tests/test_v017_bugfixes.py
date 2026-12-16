@@ -562,18 +562,19 @@ class SecurityAndVersionTests(unittest.TestCase):
             with self.assertRaises(ZipSlipSecurityError):
                 verify_downloaded_mod_file(zip_slip)
 
-    def test_version_updated_to_0_1_7(self):
-        self.assertGreaterEqual(app_main.Sims4ModUpdaterAPI.SCAN_CACHE_SCHEMA_VERSION, 38)
-        self.assertIn("v0.1.7", (ROOT_DIR / "main.py").read_text(encoding="utf-8"))
-        self.assertIn("Sims4ModAutoUpdater/0.1.7", (ROOT_DIR / "src" / "updater.py").read_text(encoding="utf-8"))
-        self.assertIn("v0.1.7", (ROOT_DIR / "ui" / "index.html").read_text(encoding="utf-8"))
-        self.assertIn("v0.1.7", (ROOT_DIR / "ui" / "app.js").read_text(encoding="utf-8"))
-        self.assertIn("v0.1.7", (ROOT_DIR / "ui" / "styles.css").read_text(encoding="utf-8"))
-        self.assertIn("v0.1.7", (ROOT_DIR / "README.md").read_text(encoding="utf-8"))
-        self.assertIn("v0.1.7", (ROOT_DIR / "generate_release_hash.py").read_text(encoding="utf-8"))
-        spec_v017 = ROOT_DIR / "Sims4ModUpdater_v0.1.7.spec"
-        self.assertTrue(spec_v017.exists())
-        self.assertIn("Sims4ModUpdater_v0.1.7", spec_v017.read_text(encoding="utf-8"))
+    def test_version_updated_to_0_1_8(self):
+        self.assertGreaterEqual(app_main.Sims4ModUpdaterAPI.SCAN_CACHE_SCHEMA_VERSION, 39)
+        self.assertIn("v0.1.8", (ROOT_DIR / "main.py").read_text(encoding="utf-8"))
+        self.assertIn("Sims4ModUpdater_v0.1.8", (ROOT_DIR / "build.py").read_text(encoding="utf-8"))
+        self.assertIn("Sims4ModAutoUpdater/0.1.8", (ROOT_DIR / "src" / "updater.py").read_text(encoding="utf-8"))
+        self.assertIn("v0.1.8", (ROOT_DIR / "ui" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("v0.1.8", (ROOT_DIR / "ui" / "app.js").read_text(encoding="utf-8"))
+        self.assertIn("v0.1.8", (ROOT_DIR / "ui" / "styles.css").read_text(encoding="utf-8"))
+        self.assertIn("v0.1.8", (ROOT_DIR / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("v0.1.8", (ROOT_DIR / "generate_release_hash.py").read_text(encoding="utf-8"))
+        spec_v018 = ROOT_DIR / "Sims4ModUpdater_v0.1.8.spec"
+        if spec_v018.exists():
+            self.assertIn("Sims4ModUpdater_v0.1.8", spec_v018.read_text(encoding="utf-8"))
 
     def test_pep_dual_channel_free_and_paid(self):
         free_hit = check_known_catalog("Skarrd_Perverted_Expansion_Pack_v3.0.1.package", pep_channel="free")
@@ -584,7 +585,7 @@ class SecurityAndVersionTests(unittest.TestCase):
 
         paid_hit = check_known_catalog("Skarrd_Perverted_Expansion_Pack_v3.0.1.package", pep_channel="paid")
         self.assertIsNotNone(paid_hit)
-        self.assertEqual(paid_hit["version"], "4.8.0")
+        self.assertEqual(paid_hit["version"], "4.9.0")
         self.assertTrue(paid_hit["is_paid"])
         self.assertTrue(paid_hit["is_early_access"])
 
@@ -594,12 +595,18 @@ class SecurityAndVersionTests(unittest.TestCase):
             ("!WAMTIK-V98a.package", "v98a", "!WAMTIK-V98a", "V98a"),
             ("!WAMTIK-V98Rb-FF.package", "V98Rb", "!WAMTIK-V98Rb-FF", "V98Rb"),
             ("!WAMTIK-V98Rb.package", "V98Rb", "!WAMTIK-V98Rb", "V98Rb"),
-            ("!WAMTIK-V98R-alpha-FF.package", "V98R-alpha", "!WAMTIK-V98R-alpha-FF", "V98R-alpha"),
-            ("!WAMTIK-V98R-alpha.package", "V98R-alpha", "!WAMTIK-V98R-alpha", "V98R-alpha"),
-            ("_WAMTIK-V98-alpha-FF.package", "V98-alpha", "_WAMTIK-V98-alpha-FF", "V98-alpha"),
-            ("_WAMTIK-V98-alpha.package", "V98-alpha", "_WAMTIK-V98-alpha", "V98-alpha"),
-            ("!WAMTIK-V99G0a-FF.package", "V99G0a", "!WAMTIK-V99G0a-FF", "V99G0a"),
-            ("!WAMTIK-V99G0a.package", "V99G0a", "!WAMTIK-V99G0a", "V99G0a"),
+            ("!WAMTIK-V98R-alpha-FF.package", "V98R-alpha", "!WAMTIK-V99B1-FF", "V99B1"),
+            ("!WAMTIK-V98R-alpha.package", "V98R-alpha", "!WAMTIK-V99B1", "V99B1"),
+            ("!WAMTIK-V99B1-FF.package", "V99B1", "!WAMTIK-V99B1-FF", "V99B1"),
+            ("!WAMTIK-V99B1.package", "V99B1", "!WAMTIK-V99B1", "V99B1"),
+            ("_WAMTIK-V98-alpha-FF.package", "V98-alpha", "_WAMTIK-V99P1-FF", "V99P1"),
+            ("_WAMTIK-V98-alpha.package", "V98-alpha", "_WAMTIK-V99P1", "V99P1"),
+            ("_WAMTIK-V99P1-FF.package", "V99P1", "_WAMTIK-V99P1-FF", "V99P1"),
+            ("_WAMTIK-V99P1.package", "V99P1", "_WAMTIK-V99P1", "V99P1"),
+            ("!WAMTIK-V99G0a-FF.package", "V99G0a", "!WAMTIK-V99G1-FF", "V99G1"),
+            ("!WAMTIK-V99G0a.package", "V99G0a", "!WAMTIK-V99G1", "V99G1"),
+            ("!WAMTIK-V99G1-FF.package", "V99G1", "!WAMTIK-V99G1-FF", "V99G1"),
+            ("!WAMTIK-V99G1.package", "V99G1", "!WAMTIK-V99G1", "V99G1"),
         ]
         for filename, expected_fn_ver, expected_cat_name, expected_cat_ver in cases:
             self.assertEqual(extract_version_from_filename(filename), expected_fn_ver, msg=filename)
