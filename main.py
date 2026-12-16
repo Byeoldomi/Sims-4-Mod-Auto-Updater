@@ -113,18 +113,32 @@ class Sims4ModUpdaterAPI:
     # ------------------------------------------------------------------
     # 내부 헬퍼 메서드
     # ------------------------------------------------------------------
+    @staticmethod
+    def _is_valid_mods_folder(mods_folder: Optional[Path]) -> bool:
+        if mods_folder is None:
+            return False
+        raw = str(mods_folder).strip()
+        if not raw or raw == ".":
+            return False
+        try:
+            return mods_folder.exists() and mods_folder.is_dir()
+        except OSError:
+            return False
+
     def _resolve_mods_folder(self) -> Path:
-        configured = self.config_manager.mods_folder
-        if str(configured).strip() and configured.exists() and configured.is_dir():
-            return configured.resolve()
+        raw_configured = str(self.config_manager.config.get("mods_folder") or "").strip()
+        if raw_configured and raw_configured != ".":
+            configured = Path(raw_configured)
+            if configured.exists() and configured.is_dir():
+                return configured.resolve()
 
         detected = detect_sims4_mods_folder()
-        if detected and detected.exists():
+        if detected and detected.exists() and detected.is_dir():
             self.config_manager.config["mods_folder"] = str(detected)
             self.config_manager.save()
             return detected.resolve()
 
-        return configured
+        return Path(raw_configured) if (raw_configured and raw_configured != ".") else Path("")
 
     def _resolve_backup_dir(self) -> Path:
         backup_rel = self.config_manager.backup_folder
@@ -1189,7 +1203,7 @@ class Sims4ModUpdaterAPI:
             display_latest_ver = "확인 불가"
             checked = False
             disabled = True
-        elif is_rpo_collection and rpo_channel == "early_access":
+        elif is_rpo_collection and rpo_channel == "early_access" and catalog_hit.get("is_early_access"):
             if newer_cmp is False and local_ver:
                 status_type = "latest"
                 status_text = "최신버전"
@@ -1225,7 +1239,7 @@ class Sims4ModUpdaterAPI:
             else:
                 status_type = "manual"
                 status_text = "수동 확인"
-                display_latest_ver = latest_ver_clean or "v4.8.0"
+                display_latest_ver = latest_ver_clean or "v4.9.0"
                 checked = False
                 disabled = True
         elif requires_browser:
@@ -1542,48 +1556,67 @@ class Sims4ModUpdaterAPI:
     # 프론트엔드 노출 엔드포인트 (pywebview JS API)
     # ------------------------------------------------------------------
     def get_initial_state(self) -> Dict[str, Any]:
-        """[Endpoint 1] 당일 스캔 캐시가 유효하면 즉시 복원하고, 없으면 로컬 선스캔을 반환합니다."""
+        """[Endpoint 1] 저장된 Mods 폴더 경로와 당일 스캔 캐시를 즉시 반환합니다.
+        캐시가 없는 경우에는 경로를 먼저 즉시 반환하고, 실제 로컬 스캔(scan_mods(check_remote=False))은
+        프론트엔드가 경로와 로딩 상태를 표시한 뒤 비차단 2단계로 수행합니다.
+        """
         mods_folder = self._resolve_mods_folder()
+        if not self._is_valid_mods_folder(mods_folder):
+            with self._cache_lock:
+                self._mod_cache.clear()
+            return {
+                "ok": False,
+                "cached": False,
+                "mods_folder": "",
+                "scan_subfolder": "",
+                "scan_target_path": "",
+                "mods": [],
+                "summary": {"total": 0, "update": 0, "conflict": 0, "latest": 0},
+                "needs_local_scan": False,
+                "needs_remote_scan": False,
+                "message": "Mods 폴더를 찾을 수 없습니다. [폴더 변경] 버튼으로 폴더를 지정해 주세요.",
+            }
+
         scan_target, scan_sub = self._resolve_scan_target(mods_folder)
         scope_display = self._resolve_scope_display_label(mods_folder, scan_sub)
-        if str(mods_folder).strip() and mods_folder.exists():
-            cached = self._load_daily_scan_cache(mods_folder, scan_subfolder=scan_sub)
-            if cached is not None:
-                total_cnt = cached["summary"].get("total", len(cached["mods"]))
-                update_cnt = cached["summary"].get("update", 0)
-                scanned_time = cached["scanned_at"].split(" ")[-1][:5]
-                scope_label = f" [지정 폴더: {scope_display}]" if scope_display else ""
-                return {
-                    "ok": True,
-                    "cached": True,
-                    "mods_folder": str(mods_folder),
-                    "scan_subfolder": scan_sub,
-                    "scan_target_path": str(scan_target),
-                    "mods": cached["mods"],
-                    "summary": cached["summary"],
-                    "needs_remote_scan": False,
-                    "message": (
-                        f"오늘({scanned_time}) 스캔된 {total_cnt}개 데이터를 유지 중{scope_label} "
-                        f"(업데이트/수동확인 {update_cnt}개 · 자정 이후 자동 초기화)"
-                    ),
-                }
+        cached = self._load_daily_scan_cache(mods_folder, scan_subfolder=scan_sub)
+        if cached is not None:
+            total_cnt = cached["summary"].get("total", len(cached["mods"]))
+            update_cnt = cached["summary"].get("update", 0)
+            scanned_time = cached["scanned_at"].split(" ")[-1][:5]
+            scope_label = f" [지정 폴더: {scope_display}]" if scope_display else ""
+            return {
+                "ok": True,
+                "cached": True,
+                "mods_folder": str(mods_folder),
+                "scan_subfolder": scan_sub,
+                "scan_target_path": str(scan_target),
+                "mods": cached["mods"],
+                "summary": cached["summary"],
+                "needs_local_scan": False,
+                "needs_remote_scan": False,
+                "message": (
+                    f"오늘({scanned_time}) 스캔된 {total_cnt}개 데이터를 유지 중{scope_label} "
+                    f"(업데이트/수동확인 {update_cnt}개 · 자정 이후 자동 초기화)"
+                ),
+            }
 
-        local_scan = self.scan_mods(check_remote=False)
-        default_init_msg = (
-            f"[{scope_display}] 지정 폴더 로컬 확인 완료! 원격 최신 버전을 조회합니다..."
+        init_msg = (
+            f"[{scope_display}] 지정 폴더 경로 확인 완료! 로컬 모드 목록을 불러오고 있습니다..."
             if scope_display
-            else "로컬 모드 폴더 확인 완료! 원격 최신 버전을 조회합니다..."
+            else f"모드 폴더 경로 확인 완료 ({scan_target}) · 로컬 모드 목록을 불러오고 있습니다..."
         )
         return {
-            "ok": local_scan.get("ok", True),
+            "ok": True,
             "cached": False,
             "mods_folder": str(mods_folder),
-            "scan_subfolder": local_scan.get("scan_subfolder", scan_sub),
-            "scan_target_path": local_scan.get("scan_target_path", str(scan_target)),
-            "mods": local_scan.get("mods", []),
-            "summary": local_scan.get("summary", {}),
-            "needs_remote_scan": len(local_scan.get("mods", [])) > 0,
-            "message": local_scan.get("message", default_init_msg),
+            "scan_subfolder": scan_sub,
+            "scan_target_path": str(scan_target),
+            "mods": [],
+            "summary": {"total": 0, "update": 0, "conflict": 0, "latest": 0},
+            "needs_local_scan": True,
+            "needs_remote_scan": False,
+            "message": init_msg,
         }
 
     @staticmethod
@@ -1626,10 +1659,10 @@ class Sims4ModUpdaterAPI:
 
             start_dir = self._resolve_mods_folder()
             scan_target_cur, _ = self._resolve_scan_target(start_dir)
-            dialog_start = scan_target_cur if scan_target_cur.exists() else start_dir
+            dialog_start = scan_target_cur if self._is_valid_mods_folder(scan_target_cur) else start_dir
             selected = self._window.create_file_dialog(
                 webview.FileDialog.FOLDER if hasattr(webview, "FileDialog") else webview.FOLDER_DIALOG,
-                directory=str(dialog_start) if dialog_start.exists() else str(Path.home()),
+                directory=str(dialog_start) if self._is_valid_mods_folder(dialog_start) else str(Path.home()),
             )
             if not selected or len(selected) == 0:
                 return {
@@ -1694,7 +1727,7 @@ class Sims4ModUpdaterAPI:
     def set_scan_subfolder(self, subfolder_rel: str = "") -> Dict[str, Any]:
         """[Endpoint 2-1] Mods 폴더 내 특정 하위 폴더(또는 빈 문자열 지정 시 전체 Mods)를 스캔/업데이트 대상으로 설정합니다."""
         mods_folder = self._resolve_mods_folder()
-        if not str(mods_folder).strip() or not mods_folder.exists():
+        if not self._is_valid_mods_folder(mods_folder):
             return {"ok": False, "error": "유효한 Mods 폴더 경로가 없습니다."}
 
         mods_resolved = mods_folder.resolve()
@@ -1763,7 +1796,7 @@ class Sims4ModUpdaterAPI:
             return {"ok": False, "error": "윈도우가 아직 초기화되지 않았습니다."}
 
         mods_folder = self._resolve_mods_folder()
-        if not str(mods_folder).strip() or not mods_folder.exists():
+        if not self._is_valid_mods_folder(mods_folder):
             return {"ok": False, "error": "먼저 [폴더 변경]으로 Mods 폴더를 설정해 주세요."}
 
         try:
@@ -1800,7 +1833,7 @@ class Sims4ModUpdaterAPI:
             current_seq = self._scan_seq
 
         mods_folder = self._resolve_mods_folder()
-        if not str(mods_folder).strip() or not mods_folder.exists():
+        if not self._is_valid_mods_folder(mods_folder):
             with self._cache_lock:
                 self._mod_cache.clear()
             return {
@@ -1952,7 +1985,7 @@ class Sims4ModUpdaterAPI:
     def backup_mods_folder(self) -> Dict[str, Any]:
         """[Endpoint 4] 대용량 CC 전용 폴더는 제외하고, 관리 대상 핵심 모드 파일들만 상대 경로를 유지해 빠르게 백업합니다."""
         mods_folder = self._resolve_mods_folder()
-        if not str(mods_folder).strip() or not mods_folder.exists():
+        if not self._is_valid_mods_folder(mods_folder):
             return {"ok": False, "error": "백업할 Mods 폴더 경로가 존재하지 않습니다."}
 
         try:
@@ -2200,7 +2233,7 @@ class Sims4ModUpdaterAPI:
                 )
             elif is_pep_channel_mode:
                 channel_label = (
-                    "선배포 버전 (v4.8.0 · 수동 확인)"
+                    "선배포 버전 (v4.9.0 · 수동 확인)"
                     if next_channel == "paid"
                     else "무료 버전 (LoversLab v3.0.1 · 자동 업데이트)"
                 )
@@ -2327,7 +2360,7 @@ class Sims4ModUpdaterAPI:
     ) -> Dict[str, Any]:
         """[Endpoint 8] 선택된 모드들을 순차적으로 백업 및 업데이트하고 선택 시 심즈4를 실행합니다."""
         mods_folder = self._resolve_mods_folder()
-        if not str(mods_folder).strip() or not mods_folder.exists():
+        if not self._is_valid_mods_folder(mods_folder):
             return {"ok": False, "error": "유효한 Mods 폴더 경로가 없습니다."}
 
         if not selected_ids:
@@ -2857,7 +2890,7 @@ def create_app_window() -> None:
     api = Sims4ModUpdaterAPI(BASE_DIR)
 
     window = webview.create_window(
-        title="심즈4 모드 자동 업데이터 v0.1.7",
+        title="심즈4 모드 자동 업데이터 v0.1.8",
         url=str(ui_entry),
         js_api=api,
         width=760,

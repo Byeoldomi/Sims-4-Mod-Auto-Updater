@@ -660,7 +660,7 @@ KNOWN_CATALOG = [
         "creator": "FrequentlyBasic",
         "mod_title": "Flavored Memories",
         "override_mod_title": True,
-        "version": "2026.10.19",
+        "version": "2026.12.03",
         "links": [
             ("CurseForge (공식)", "Flavored Memories | FrequentlyBasic", "https://www.curseforge.com/sims4/mods/flavored-memories")
         ]
@@ -2029,10 +2029,10 @@ KNOWN_CATALOG = [
         "name": "Sims 4 AI Chat",
         "creator": "VirtualConsciousnessLabs",
         "mod_title": "Sims 4 AI Chat",
-        "version": "2.7.0",
+        "version": "2.9.0",
         "links": [
-            ("Patreon (공식)", "Sims 4 AI Chat v2.7.0 | Virtual Consciousness Labs", "https://www.patreon.com/VirtualConsciousnessLabs/posts/sims-4-ai-chat-7-176800423"),
-            ("제작자 공식 사이트", "Sims 4 AI Chat v2.7.0 | Virtual Consciousness Labs", "https://sims4ai.virtualconscious.com/#install"),
+            ("Patreon (공식)", "Sims 4 AI Chat v2.9.0 | Virtual Consciousness Labs", "https://www.patreon.com/VirtualConsciousnessLabs/posts/sims-4-ai-chat-9-178225485"),
+            ("제작자 공식 사이트", "Sims 4 AI Chat v2.9.0 | Virtual Consciousness Labs", "https://sims4ai.virtualconscious.com/#install"),
             ("Patreon 채널", "Virtual Consciousness Labs Official Patreon", "https://www.patreon.com/VirtualConsciousnessLabs"),
         ]
     },
@@ -2056,7 +2056,7 @@ KNOWN_CATALOG = [
         "version": "3.0.1",
         "requires_option_modal": True,
         "option_modal_mode": "pep_channel",
-        "option_modal_prompt": "Perverted Expansion Pack 배포 버전을 선택해 주세요. (무료 버전 v3.0.1 자동 업데이트 / 선배포 버전 v4.8.0 수동 확인)",
+        "option_modal_prompt": "Perverted Expansion Pack 배포 버전을 선택해 주세요. (무료 버전 v3.0.1 자동 업데이트 / 선배포 버전 v4.9.0 수동 확인)",
         "option_presets": [
             {
                 "file_name": "pep_channel:free",
@@ -2067,17 +2067,17 @@ KNOWN_CATALOG = [
             {
                 "file_name": "pep_channel:paid",
                 "channel": "paid",
-                "label": "선배포 버전 (v4.8.0 · 수동 확인)",
-                "description": "선배포 버전(v4.8.0) 기준으로 자동 다운로드를 실행하지 않고 '수동 확인' 상태를 유지합니다.",
+                "label": "선배포 버전 (v4.9.0 · 수동 확인)",
+                "description": "선배포 버전(v4.9.0) 기준으로 자동 다운로드를 실행하지 않고 '수동 확인' 상태를 유지합니다.",
             },
         ],
         "release_notes": "Perverted Expansion Pack 무료 공개 배포판(v3.0.1) · 자동 업데이트 지원",
         "links": [
             ("LoversLab (공식)", "Skarrd's Perverted Expansion Pack | Skarrd", "https://www.loverslab.com/files/file/24771-skarrds-perverted-expansion-pack/")
         ],
-        "paid_version": "4.8.0",
+        "paid_version": "4.9.0",
         "paid_links": [
-            ("공식 페이지 (선배포)", "Skarrd's Perverted Expansion Pack v4.8.0 | Skarrd", "https://www.loverslab.com/files/file/24771-skarrds-perverted-expansion-pack/")
+            ("Patreon (선배포)", "Skarrd's Perverted Expansion Pack v4.9.0 | Skarrd", "https://www.patreon.com/u82804528/posts/perverted-pack-177030219")
         ],
     },
     {
@@ -2153,32 +2153,8 @@ KNOWN_CATALOG = [
         "creator": "Lumpinou",
         "mod_title": "Relationship & Pregnancy Overhaul (RPO Collection)",
         "version": "3",
-        "is_early_access": True,
-        "requires_option_modal": True,
-        "option_modal_mode": "rpo_channel",
-        "option_modal_prompt": "RPO Collection에 적용할 배포 버전을 선택해 주세요. 선택한 옵션은 로컬 설정에 저장되어 다음 실행 시에도 유지됩니다.",
-        "option_presets": [
-            {
-                "file_name": "rpo_channel:early_access",
-                "channel": "early_access",
-                "label": "선배포 버전 (Patreon Early Access · 수동 확인)",
-                "description": "자동 다운로드를 실행하지 않고 기존의 '수동 확인' 상태를 유지합니다.",
-            },
-            {
-                "file_name": "rpo_channel:free",
-                "channel": "free",
-                "label": "무료 버전 (공식 무료 공개 배포판 · 자동 업데이트)",
-                "description": "무료 공개 배포판 기준으로 버전을 비교하고 자동 업데이트를 활성화합니다.",
-            },
-        ],
-        "release_notes": "얼리 액세스(선배포) 버전 · Patreon 수동 다운로드 안내 (RPO v3)",
         "links": [
-            ("Patreon (선배포)", "[Early Access] RPO v3 - Debuting \"Extra Opinions\" & Heavy Duty background changes | Lumpinou", "https://www.patreon.com/lumpinou/posts/early-access-rpo-174694816"),
-            ("Patreon 채널", "Lumpinou Official Patreon", "https://www.patreon.com/lumpinou")
-        ],
-        "free_version": "3",
-        "free_links": [
-            ("Patreon (무료 공개)", "[Mod] Relationship & Pregnancy Overhaul, ALL-FILES-IN-ONE-CLICK | Lumpinou", "https://www.patreon.com/lumpinou/posts/mod-relationship-75983577"),
+            ("Patreon (공식)", "[Mod] Relationship & Pregnancy Overhaul, ALL-FILES-IN-ONE-CLICK | Lumpinou", "https://www.patreon.com/lumpinou/posts/mod-relationship-75983577"),
             ("Patreon 채널", "Lumpinou Official Patreon", "https://www.patreon.com/lumpinou")
         ],
     },
@@ -3149,7 +3125,7 @@ KNOWN_CATALOG = [
         "name": "Drama Generator",
         "creator": "Pandasama",
         "mod_title": "Drama Generator",
-        "version": "1.23",
+        "version": "1.24",
         "links": [
             ("Pandasama Official (공식)", "Drama Generator Mod | Pandasama", "https://www.pandasama.com/drama-generator-mod/#downloads")
         ]
@@ -3389,57 +3365,57 @@ KNOWN_CATALOG = [
         ]
     },
     {
-        "keywords": ["_wamtik-v98-alpha-ff", "!wamtik-v98-alpha-ff", "wamtik-v98-alpha-ff", "_wamtik-v98p8-ff", "!wamtik-v98p8-ff", "wamtik-v98p8-ff"],
-        "name": "_WAMTIK-V98-alpha-FF",
+        "keywords": ["_wamtik-v99p1-ff", "!wamtik-v99p1-ff", "wamtik-v99p1-ff", "_wamtik-v98-alpha-ff", "!wamtik-v98-alpha-ff", "wamtik-v98-alpha-ff", "_wamtik-v98p8-ff", "!wamtik-v98p8-ff", "wamtik-v98p8-ff"],
+        "name": "_WAMTIK-V99P1-FF",
         "creator": "바람별",
         "mod_title": "바람별 한글화 모드 순한맛 (성씨-이름 FF)",
-        "version": "V98-alpha",
+        "version": "V99P1",
         "is_early_access": True,
         "release_notes": "바람별 한글화 모드 순한맛(순결버전) · 풀네임 성씨-이름(FF) 표시 버전 (후원자 전용 · 수동 다운로드 안내)",
         "links": [
-            ("Postype", "통합한글화모음 V98-alpha 순결버전 (Postype)", "https://www.postype.com/@wwwindystar/post/9789832"),
+            ("Postype", "통합한글화모음 V99P1 순결버전 (Postype)", "https://www.postype.com/@wwwindystar/post/9789832"),
             ("Patreon (후원자 전용)", "바람별 ZIMS 통합 한글화 (Patreon)", "https://www.patreon.com/cw/wwindystarZIMS"),
             ("네이버 블로그", "바람별의 심즈 4 네이버 블로그", "https://blog.naver.com/wwwindystar")
         ]
     },
     {
-        "keywords": ["_wamtik-v98-alpha", "!wamtik-v98-alpha", "wamtik-v98-alpha", "_wamtik-v98p8", "!wamtik-v98p8", "wamtik-v98p8"],
-        "name": "_WAMTIK-V98-alpha",
+        "keywords": ["_wamtik-v99p1", "!wamtik-v99p1", "wamtik-v99p1", "_wamtik-v98-alpha", "!wamtik-v98-alpha", "wamtik-v98-alpha", "_wamtik-v98p8", "!wamtik-v98p8", "wamtik-v98p8"],
+        "name": "_WAMTIK-V99P1",
         "creator": "바람별",
         "mod_title": "바람별 한글화 모드 순한맛",
-        "version": "V98-alpha",
+        "version": "V99P1",
         "is_early_access": True,
         "release_notes": "바람별 한글화 모드 순한맛(순결버전) · 기본 이름 표시 버전 (후원자 전용 · 수동 다운로드 안내)",
         "links": [
-            ("Postype", "통합한글화모음 V98-alpha 순결버전 (Postype)", "https://www.postype.com/@wwwindystar/post/9789832"),
+            ("Postype", "통합한글화모음 V99P1 순결버전 (Postype)", "https://www.postype.com/@wwwindystar/post/9789832"),
             ("Patreon (후원자 전용)", "바람별 ZIMS 통합 한글화 (Patreon)", "https://www.patreon.com/cw/wwindystarZIMS"),
             ("네이버 블로그", "바람별의 심즈 4 네이버 블로그", "https://blog.naver.com/wwwindystar")
         ]
     },
     {
-        "keywords": ["!wamtik-v98r-alpha-ff", "_wamtik-v98r-alpha-ff", "wamtik-v98r-alpha-ff", "!wamtik-v98b8-ff", "_wamtik-v98b8-ff", "wamtik-v98b8-ff"],
-        "name": "!WAMTIK-V98R-alpha-FF",
+        "keywords": ["!wamtik-v99b1-ff", "_wamtik-v99b1-ff", "wamtik-v99b1-ff", "!wamtik-v98r-alpha-ff", "_wamtik-v98r-alpha-ff", "wamtik-v98r-alpha-ff", "!wamtik-v98b8-ff", "_wamtik-v98b8-ff", "wamtik-v98b8-ff"],
+        "name": "!WAMTIK-V99B1-FF",
         "creator": "바람별",
         "mod_title": "바람별 한글화 모드 베타버전 빨간맛 (성씨-이름 FF)",
-        "version": "V98R-alpha",
+        "version": "V99B1",
         "is_early_access": True,
         "release_notes": "베타버전 빨간맛 · 풀네임 성씨-이름(FF) 표시 버전 (후원자 전용 · 수동 다운로드 안내)",
         "links": [
-            ("Patreon (후원자 전용)", "통합한글화모음 V98R-alpha | 바람별 ZIMS", "https://www.patreon.com/wwindystarZIMS/posts/tonghabhangeulhw-69805432"),
+            ("Patreon (후원자 전용)", "통합한글화모음 V99B1 | 바람별 ZIMS", "https://www.patreon.com/wwindystarZIMS/posts/tonghabhangeulhw-69805432"),
             ("Postype", "바람별의 포스타입 (Postype)", "https://www.postype.com/@wwwindystar"),
             ("네이버 블로그", "바람별의 심즈 4 네이버 블로그", "https://blog.naver.com/wwwindystar")
         ]
     },
     {
-        "keywords": ["!wamtik-v98r-alpha", "_wamtik-v98r-alpha", "wamtik-v98r-alpha", "!wamtik-v98b8", "_wamtik-v98b8", "wamtik-v98b8"],
-        "name": "!WAMTIK-V98R-alpha",
+        "keywords": ["!wamtik-v99b1", "_wamtik-v99b1", "wamtik-v99b1", "!wamtik-v98r-alpha", "_wamtik-v98r-alpha", "wamtik-v98r-alpha", "!wamtik-v98b8", "_wamtik-v98b8", "wamtik-v98b8"],
+        "name": "!WAMTIK-V99B1",
         "creator": "바람별",
         "mod_title": "바람별 한글화 모드 베타버전 빨간맛",
-        "version": "V98R-alpha",
+        "version": "V99B1",
         "is_early_access": True,
         "release_notes": "베타버전 빨간맛 · 기본 이름 표시 버전 (후원자 전용 · 수동 다운로드 안내)",
         "links": [
-            ("Patreon (후원자 전용)", "통합한글화모음 V98R-alpha | 바람별 ZIMS", "https://www.patreon.com/wwindystarZIMS/posts/tonghabhangeulhw-69805432"),
+            ("Patreon (후원자 전용)", "통합한글화모음 V99B1 | 바람별 ZIMS", "https://www.patreon.com/wwindystarZIMS/posts/tonghabhangeulhw-69805432"),
             ("Postype", "바람별의 포스타입 (Postype)", "https://www.postype.com/@wwwindystar"),
             ("네이버 블로그", "바람별의 심즈 4 네이버 블로그", "https://blog.naver.com/wwwindystar")
         ]
@@ -3497,11 +3473,11 @@ KNOWN_CATALOG = [
         ]
     },
     {
-        "keywords": ["!wamtik-v99g0a-ff", "_wamtik-v99g0a-ff", "wamtik-v99g0a-ff", "!wamtik-v98g10-ff", "_wamtik-v98g10-ff", "wamtik-v98g10-ff", "!wamtik-v98g8-ff", "_wamtik-v98g8-ff", "wamtik-v98g8-ff"],
-        "name": "!WAMTIK-V99G0a-FF",
+        "keywords": ["!wamtik-v99g1-ff", "_wamtik-v99g1-ff", "wamtik-v99g1-ff", "!wamtik-v99g0a-ff", "_wamtik-v99g0a-ff", "wamtik-v99g0a-ff", "!wamtik-v98g10-ff", "_wamtik-v98g10-ff", "wamtik-v98g10-ff", "!wamtik-v98g8-ff", "_wamtik-v98g8-ff", "wamtik-v98g8-ff"],
+        "name": "!WAMTIK-V99G1-FF",
         "creator": "바람별",
         "mod_title": "바람별 한글화 모드 (성씨-이름 FF)",
-        "version": "V99G0a",
+        "version": "V99G1",
         "is_early_access": True,
         "release_notes": "선배포모드 번역이 추가되는 광역후원자 버전 · 풀네임 성씨-이름(FF) 표시 (수동 다운로드 안내)",
         "links": [
@@ -3511,11 +3487,11 @@ KNOWN_CATALOG = [
         ]
     },
     {
-        "keywords": ["!wamtik-v99g0a", "_wamtik-v99g0a", "wamtik-v99g0a", "!wamtik-v98g10", "_wamtik-v98g10", "wamtik-v98g10", "!wamtik-v98g8", "_wamtik-v98g8", "wamtik-v98g8", "wamtik", "바람별", "바람별한글화"],
-        "name": "!WAMTIK-V99G0a",
+        "keywords": ["!wamtik-v99g1", "_wamtik-v99g1", "wamtik-v99g1", "!wamtik-v99g0a", "_wamtik-v99g0a", "wamtik-v99g0a", "!wamtik-v98g10", "_wamtik-v98g10", "wamtik-v98g10", "!wamtik-v98g8", "_wamtik-v98g8", "wamtik-v98g8", "wamtik", "바람별", "바람별한글화"],
+        "name": "!WAMTIK-V99G1",
         "creator": "바람별",
         "mod_title": "바람별 한글화 모드",
-        "version": "V99G0a",
+        "version": "V99G1",
         "is_early_access": True,
         "release_notes": "선배포모드 번역이 추가되는 광역후원자 버전 (수동 다운로드 안내)",
         "links": [
@@ -4531,6 +4507,209 @@ KNOWN_CATALOG = [
         "links": [
             ("Patreon (공식)", "ModGuard v1.5 | TwistedMexi", "https://www.patreon.com/TwistedMexi/posts/modguard-mod-v1-98126153"),
             ("Patreon 채널", "TwistedMexi Official Patreon", "https://www.patreon.com/TwistedMexi"),
+        ]
+    },
+    {
+        "keywords": [
+            "sims4me_normalhugisnocrassact.package",
+            "sims4me_normalhugisnocrassact.zip",
+            "sims4me_normalhugisnocrassact",
+            "normalhugisnocrassact",
+            "normal hug is no crass act",
+            "normal_hug_is_no_crass_act",
+        ],
+        "name": "Normal Hug Is No Crass Act",
+        "creator": "sims4me",
+        "mod_title": "Normal Hug Is No Crass Act",
+        "override_mod_title": True,
+        "version": "2026.02.15",
+        "links": [
+            ("CurseForge (공식)", "Normal Hug Is No Crass Act | sims4me", "https://www.curseforge.com/sims4/mods/normal-hug-is-no-crass-act"),
+        ]
+    },
+    {
+        "keywords": [
+            "sims4me_nowalkbyswimmers.package",
+            "sims4me_nowalkbyswimmers.zip",
+            "sims4me_nowalkbyswimmers",
+            "nowalkbyswimmers",
+            "no walkby swimmers",
+            "no_walkby_swimmers",
+        ],
+        "name": "No Walkby Swimmers",
+        "creator": "sims4me",
+        "mod_title": "No Walkby Swimmers",
+        "override_mod_title": True,
+        "version": "2026.02.19",
+        "links": [
+            ("CurseForge (공식)", "No Walkby Swimmers | sims4me", "https://www.curseforge.com/sims4/mods/no-walkby-swimmers"),
+        ]
+    },
+    {
+        "keywords": [
+            "simularity-energy-drinks-coffee.package",
+            "simularity-energy-drinks-other.package",
+            "simularity-energy-drinks-soda.package",
+            "simularity-energy-drinks-tea.package",
+            "simularity-sleepy-drinks.package",
+            "simularity-energy-drinks.zip",
+            "simularity-energy-drinks",
+            "simularity_energy_drinks",
+            "simularity-sleepy-drinks",
+            "simularity_sleepy_drinks",
+            "increased energy from drinks",
+            "increased_energy_from_drinks",
+        ],
+        "name": "Increased Energy from Drinks",
+        "creator": "Simularity",
+        "mod_title": "Increased Energy from Drinks",
+        "override_mod_title": True,
+        "version": "2026.11.09",
+        "preferred_archive_name": "simularity-energy-drinks.zip",
+        "requires_option_modal": True,
+        "option_modal_mode": "multi_file_select",
+        "option_modal_prompt": "다운로드 방식을 선택해 주세요. ('전체 다운로드' 시 ZIP 내 5개 모두 설치 / '선택 다운로드' 시 원하는 파일만 다중 선택)",
+        "option_presets": [
+            {
+                "file_name": "download_mode:all",
+                "mode": "all",
+                "label": "전체 다운로드 (5개 파일 모두 다운로드)",
+                "description": "simularity-energy-drinks.zip 내부 5개 파일(Coffee, Tea, Soda, Other, Sleepy Drinks)을 모두 다운로드합니다.",
+            },
+            {
+                "file_name": "download_mode:select",
+                "mode": "select",
+                "label": "선택 다운로드 (원하는 파일 다중 선택)",
+                "description": "ZIP 압축 파일 내 5개 파일 중 원하는 항목만 여러 개 선택해 다운로드합니다.",
+            },
+        ],
+        "optional_addons": [
+            {"file_name": "simularity-energy-drinks-coffee.package", "label": "Coffee (커피 에너지 증가)"},
+            {"file_name": "simularity-energy-drinks-tea.package", "label": "Tea (차 에너지 증가)"},
+            {"file_name": "simularity-energy-drinks-soda.package", "label": "Soda (탄산음료 에너지 증가)"},
+            {"file_name": "simularity-energy-drinks-other.package", "label": "Other (기타 음료 에너지 증가)"},
+            {"file_name": "simularity-sleepy-drinks.package", "label": "Sleepy Drinks (우유·카모마일 등 수면 유도 애드온)"},
+        ],
+        "links": [
+            ("공식 웹사이트", "Increased Energy from Drinks | Simularity", "https://simularity.cc/increased-energy-from-drinks/"),
+        ]
+    },
+    {
+        "keywords": [
+            "sonozakisisters_remove_shoes_in_water.package",
+            "sonozakisisters_remove_shoes_in_water",
+            "remove_shoes_in_water",
+            "remove shoes in water",
+            "removeshoesinwater",
+        ],
+        "name": "Remove Shoes in Water",
+        "creator": "SonozakiSisters",
+        "mod_title": "Remove Shoes in Water",
+        "override_mod_title": True,
+        "version": "2026.09.10",
+        "links": [
+            ("Patreon (공식)", "Remove Shoes in Water | SonozakiSisters", "https://www.patreon.com/SonozakiSistersSims4/posts/remove-shoes-in-157576010"),
+            ("Patreon 채널", "SonozakiSisters Official Patreon", "https://www.patreon.com/SonozakiSistersSims4"),
+        ]
+    },
+    {
+        "keywords": [
+            "tyjokr_avoidme.package",
+            "tyjokr_avoidme.zip",
+            "tyjokr_avoidme",
+            "avoidme",
+            "avoid me",
+            "avoid_me",
+        ],
+        "name": "Avoid Me",
+        "creator": "tyjokr",
+        "mod_title": "Avoid Me",
+        "override_mod_title": True,
+        "version": "2026.12.01",
+        "links": [
+            ("CurseForge (공식)", "Avoid Me | tyjokr", "https://www.curseforge.com/sims4/mods/avoid-me"),
+        ]
+    },
+    {
+        "keywords": [
+            "tyjokr_interests.package",
+            "tyjokr_interests.ts4script",
+            "tyjokr_interests.zip",
+            "tyjokr_interests",
+            "tyjokr interests",
+        ],
+        "name": "Interests",
+        "creator": "tyjokr",
+        "mod_title": "Interests",
+        "override_mod_title": True,
+        "version": "2026.12.15",
+        "links": [
+            ("CurseForge (공식)", "Interests | tyjokr", "https://www.curseforge.com/sims4/mods/interests"),
+        ]
+    },
+    {
+        "keywords": [
+            "tyjokr_romancesuccesstweaks.package",
+            "tyjokr_romancesuccesstweaks.zip",
+            "tyjokr_romancesuccesstweaks",
+            "romancesuccesstweaks",
+            "romance success tweaks",
+            "romance_success_tweaks",
+        ],
+        "name": "Romance Success Tweaks",
+        "creator": "tyjokr",
+        "mod_title": "Romance Success Tweaks",
+        "override_mod_title": True,
+        "version": "2026.09.23",
+        "links": [
+            ("CurseForge (공식)", "Romance Success Tweaks | tyjokr", "https://www.curseforge.com/sims4/mods/romance-success-tweaks"),
+        ]
+    },
+    {
+        "keywords": [
+            "tyjokr_socialvariety_moreautonomoussocials.package",
+            "tyjokr_socialvariety_interactioncooldowns.package",
+            "tyjokr_socialvariety_sensibleinteractions.package",
+            "tyjokr_socialvariety_sensibleautonomy.package",
+            "tyjokr_socialvariety_moddedinteractioncooldowns.package",
+            "tyjokr_socialvariety.zip",
+            "tyjokr_socialvariety",
+            "socialvariety",
+            "social variety",
+            "social_variety",
+        ],
+        "name": "Social Variety",
+        "creator": "tyjokr",
+        "mod_title": "Social Variety",
+        "override_mod_title": True,
+        "version": "2026.04.10",
+        "preferred_archive_name": "tyjokr_SocialVariety.zip",
+        "requires_option_modal": True,
+        "option_modal_mode": "multi_file_select",
+        "option_modal_prompt": "다운로드 방식을 선택해 주세요. ('전체 다운로드' 시 ZIP 내 5개 모듈 모두 설치 / '선택 다운로드' 시 원하는 모듈만 다중 선택)",
+        "option_presets": [
+            {
+                "file_name": "download_mode:all",
+                "mode": "all",
+                "label": "전체 다운로드 (5개 파일 모두 다운로드)",
+                "description": "tyjokr_SocialVariety.zip 내부 5개 독립 모듈을 모두 다운로드합니다.",
+            },
+            {
+                "file_name": "download_mode:select",
+                "mode": "select",
+                "label": "선택 다운로드 (원하는 파일 다중 선택)",
+                "description": "ZIP 압축 파일 내 5개 모듈 중 원하는 항목만 여러 개 선택해 다운로드합니다.",
+            },
+        ],
+        "optional_addons": [
+            {"file_name": "tyjokr_SocialVariety_MoreAutonomousSocials.package", "label": "More Autonomous Socials (자율 소셜 행동 확장)"},
+            {"file_name": "tyjokr_SocialVariety_InteractionCooldowns.package", "label": "Interaction Cooldowns (상호작용 재사용 대기시간)"},
+            {"file_name": "tyjokr_SocialVariety_SensibleInteractions.package", "label": "Sensible Interactions (합리적 상호작용 조건)"},
+            {"file_name": "tyjokr_SocialVariety_SensibleAutonomy.package", "label": "Sensible Autonomy (합리적 자율 행동)"},
+            {"file_name": "tyjokr_SocialVariety_ModdedInteractionCooldowns.package", "label": "Modded Interaction Cooldowns (모드 상호작용 재사용 대기시간)"},
+        ],
+        "links": [
+            ("CurseForge (공식)", "Social Variety | tyjokr", "https://www.curseforge.com/sims4/mods/social-variety"),
         ]
     },
     # ==========================================================================
@@ -6944,7 +7123,7 @@ def check_known_catalog(
             resolved_ver = item.get("paid_version", item.get("version", ""))
             resolved_paid = True
             resolved_ea = True
-            resolved_notes = "선배포 버전 · 수동 다운로드 안내 (Perverted Expansion Pack v4.8.0)"
+            resolved_notes = "선배포 버전 · 수동 다운로드 안내 (Perverted Expansion Pack v4.9.0)"
         else:
             links = item.get("links") or []
             resolved_ver = item.get("version", "")

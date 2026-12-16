@@ -463,7 +463,7 @@ class ModUpdater:
     def check_barambyul_update(self, current_ver: str, target_name: str = "") -> Dict[str, Any]:
         """바람별 한글화 모드 최신 배포 정보를 실시간 조회합니다.
         - 바람별 공식 한글화 모드(!WAMTIK-V98a.package / 성씨-이름 !WAMTIK-V98a-FF.package): 네이버 블로그 배포 포스트에서 직접 자동 다운로드 지원
-        - 광역후원자 선배포 버전(!WAMTIK-V99G0a.package / !WAMTIK-V99G0a-FF.package 등): Patreon/Postype 선배포 채널 수동 다운로드 안내
+        - 광역후원자 선배포 버전(!WAMTIK-V99G1.package / !WAMTIK-V99G1-FF.package 등): Patreon/Postype 선배포 채널 수동 다운로드 안내
         """
         import re
         from src.finder import _cached_safe_https_get, check_known_catalog, inspect_remote_mod_page
@@ -527,12 +527,12 @@ class ModUpdater:
         ff_desc = " · 풀네임 성씨-이름(FF) 표시" if is_ff else ""
         lead_prefix = "_" if t_low.startswith("_") else "!"
 
-        # 순한맛(순결버전 V98-alpha / V98P8 등) 후원자 전용 버전
+        # 순한맛(순결버전 V99P1 / V98-alpha 등) 후원자 전용 버전
         if (
             (cat_match and "9789832" in str(cat_match.get("candidate_links") or ""))
             or re.search(r"v\d+(?:p\d+|-alpha)", t_low)
         ) and not re.search(r"v\d+r-alpha", t_low):
-            latest_version = (cat_match.get("version") if cat_match else "") or "V98-alpha"
+            latest_version = (cat_match.get("version") if cat_match else "") or "V99P1"
             post_link = "https://www.postype.com/@wwwindystar/post/9789832"
             try:
                 r = _cached_safe_https_get(postype_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=(8, 10))
@@ -565,9 +565,9 @@ class ModUpdater:
                 "requires_browser": True,
             }
 
-        # 베타버전 빨간맛(V98R-alpha / V98B8 등) 또는 카탈로그에 개별 Patreon 포스트가 지정된 후원자 전용 버전
+        # 베타버전 빨간맛(V99B1 / V98R-alpha 등) 또는 카탈로그에 개별 Patreon 포스트가 지정된 후원자 전용 버전
         if (cat_match and "69805432" in (cat_match.get("primary_url") or "")) or re.search(r"v\d+(?:b\d+|r-alpha)", t_low):
-            latest_version = (cat_match.get("version") if cat_match else "") or "V98R-alpha"
+            latest_version = (cat_match.get("version") if cat_match else "") or "V99B1"
             patreon_post_url = (
                 cat_match.get("primary_url")
                 if (cat_match and "/posts/" in (cat_match.get("primary_url") or "").lower())
@@ -605,7 +605,7 @@ class ModUpdater:
                 "requires_browser": True,
             }
 
-        latest_version = "V99G0a"
+        latest_version = "V99G1"
         post_link = f"{postype_url}/post/7214790"
 
         # 포스타입에서 실시간 최신 광역/선배포 버전 검색
@@ -1045,9 +1045,9 @@ class ModUpdater:
                 folder_low = (folder_name or "").strip().lower()
                 t_name_low = (target_name or "").strip().lower()
                 if "byok" in t_name_low:
-                    return rem_ver or "v2.7.0 (핫픽스)"
+                    return rem_ver or "v2.8.1"
                 if ("ai chat" in folder_low or "aichat" in folder_low or "sims4_ai_chat" in t_name_low or "sims 4 ai chat" in t_name_low) and "byok" not in t_name_low:
-                    return rem_ver or "v2.7.0"
+                    return rem_ver or "v2.9.0"
                 if "volleyball" in folder_low or "volleyball" in (target_name or "").lower():
                     return "v0.2.4"
                 if "twister" in folder_low or "twister" in (target_name or "").lower():
