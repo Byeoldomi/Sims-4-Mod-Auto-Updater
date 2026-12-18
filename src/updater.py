@@ -1134,6 +1134,59 @@ class ModUpdater:
                     return rem_ver or "v3.0"
                 if "bobahloo" in t_name_low or "bobahloo" in folder_low:
                     return rem_ver or "v1.4.6"
+                if (
+                    "candyanimations" in t_name_low
+                    or "ww_candy" in t_name_low
+                    or "candy_ww" in t_name_low
+                    or "candy_anim" in t_name_low
+                    or "candy anim" in t_name_low
+                    or "ww animation - candy" in t_name_low
+                    or ("candy" in folder_low and "ww" in folder_low)
+                ):
+                    return rem_ver or "2024.12.22"
+                if (
+                    "cherrypie" in t_name_low
+                    or "cherry_pie" in t_name_low
+                    or "cherrypie" in folder_low
+                    or "cherry_pie" in folder_low
+                ):
+                    return rem_ver or "2019.11.05"
+                if "chimochicchi" in t_name_low or "chimochicchi" in folder_low:
+                    return rem_ver or "2020.03.02"
+                if (
+                    "chris pyre" in t_name_low
+                    or "chrispyre" in t_name_low
+                    or "chris_pyre" in t_name_low
+                    or "defaultdanceww" in t_name_low
+                    or "chris pyre" in folder_low
+                    or "chrispyre" in folder_low
+                    or "chris_pyre" in folder_low
+                ):
+                    return rem_ver or "v1.0.0"
+                if "cinse" in t_name_low or "cinse" in folder_low:
+                    return rem_ver or "v1.0.1"
+                if (
+                    "cipher_uvs" in t_name_low
+                    or "cipher uvs" in t_name_low
+                    or "ww_cipher" in t_name_low
+                    or "cipher_ww" in t_name_low
+                    or "cipher_anim" in t_name_low
+                    or "cipher anim" in t_name_low
+                    or "ww animation - cipher" in t_name_low
+                    or ("cipher" in folder_low and "ww" in folder_low)
+                ):
+                    return rem_ver or "2024.10.11"
+                if "creamydelicious" in t_name_low or "creamydelicious" in folder_low:
+                    return rem_ver or "2026.10.11"
+                if (
+                    "cyber_samurai" in t_name_low
+                    or "cybersamurai" in t_name_low
+                    or "cyber samurai" in t_name_low
+                    or "cyber_samurai" in folder_low
+                    or "cybersamurai" in folder_low
+                    or "cyber samurai" in folder_low
+                ):
+                    return rem_ver or "2026.07.09"
                 if rpo_channel == "free" and rem_ver:
                     return rem_ver
                 ref_loc_ver = loc_ver or meta_ver
