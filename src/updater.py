@@ -1484,6 +1484,22 @@ class ModUpdater:
             or selected_variant.lower() in ("download_mode:all", "download_mode:select")
         )
         archive_only_include_names: Optional[set[str]] = None
+        if not is_multi_file_select_mode:
+            try:
+                from src.finder import check_known_catalog
+                _cat_only = check_known_catalog(mod.get("name") or "")
+                if isinstance(_cat_only, dict) and _cat_only.get("only_include_names"):
+                    _only_raw = [
+                        str(x).strip().lower()
+                        for x in (_cat_only.get("only_include_names") or [])
+                        if str(x).strip()
+                    ]
+                    if _only_raw:
+                        archive_only_include_names = set(_only_raw) | {
+                            Path(x).stem.lower() for x in _only_raw
+                        }
+            except Exception:
+                pass
         if is_multi_file_select_mode:
             orig_all_pairs = [
                 (str(fn), str(dl))
@@ -1541,6 +1557,19 @@ class ModUpdater:
                     raise ValueError("선택 다운로드할 파일이 선택되지 않았습니다. 최소 1개 이상의 파일을 선택해 주세요.")
             else:
                 selected_pairs = orig_all_pairs
+                all_addon_names = [
+                    str(oa.get("file_name") or "").strip().lower()
+                    for oa in (update_info.get("optional_addons") or [])
+                    if isinstance(oa, dict) and str(oa.get("file_name") or "").strip()
+                ]
+                has_archive_in_sel = any(
+                    Path(fn).suffix.lower() in (".zip", ".rar", ".7z")
+                    for fn, _ in selected_pairs
+                )
+                if all_addon_names and has_archive_in_sel:
+                    archive_only_include_names = set(all_addon_names) | {
+                        Path(x).stem.lower() for x in all_addon_names
+                    }
 
             if selected_pairs:
                 update_info = dict(update_info)

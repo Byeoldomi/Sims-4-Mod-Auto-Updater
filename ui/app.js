@@ -656,15 +656,18 @@ document.addEventListener('DOMContentLoaded', () => {
       const metaRowEl = document.createElement('div');
       metaRowEl.className = 'mod-card-meta-row';
 
-      const authorBadgeEl = document.createElement('span');
-      authorBadgeEl.className = 'mod-author-badge';
-      authorBadgeEl.textContent = `👤 ${mod.author || '미상'}`;
+      const authorText = (mod.author || '').trim();
+      if (authorText) {
+        const authorBadgeEl = document.createElement('span');
+        authorBadgeEl.className = 'mod-author-badge';
+        authorBadgeEl.textContent = `👤 ${authorText}`;
+        metaRowEl.appendChild(authorBadgeEl);
+      }
 
       const versionEl = document.createElement('span');
       versionEl.className = 'version-text mod-version';
       versionEl.textContent = `${mod.currentVersion} → ${mod.latestVersion}`;
 
-      metaRowEl.appendChild(authorBadgeEl);
       metaRowEl.appendChild(versionEl);
 
       if (mod.optionModalMode === 'multi_file_select') {

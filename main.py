@@ -878,20 +878,30 @@ class Sims4ModUpdaterAPI:
         bracket_m = re.search(r"\[([^\]]+)\]", primary_file or "")
         bracket_creator = bracket_m.group(1).strip() if bracket_m else ""
 
-        author = (
-            catalog_hit.get("creator")
-            or meta.get("inferred_creator")
-            or bracket_creator
-            or (
-                "Deaderpool"
-                if "mc_" in primary_file.lower() or "mccc" in folder_name.lower()
-                else ""
+        hide_creator_flag = bool(
+            catalog_hit
+            and (
+                catalog_hit.get("hide_creator")
+                or ("creator" in catalog_hit and not str(catalog_hit.get("creator") or "").strip())
             )
-            or ("TURBODRIVER" if ("wicked" in primary_file.lower() and not is_ww_animation) else "")
-            or "심즈4 크리에이터"
         )
-        if str(author).strip().lower() == "tmex":
-            author = "TwistedMexi"
+        if hide_creator_flag:
+            author = ""
+        else:
+            author = (
+                catalog_hit.get("creator")
+                or meta.get("inferred_creator")
+                or bracket_creator
+                or (
+                    "Deaderpool"
+                    if "mc_" in primary_file.lower() or "mccc" in folder_name.lower()
+                    else ""
+                )
+                or ("TURBODRIVER" if ("wicked" in primary_file.lower() and not is_ww_animation) else "")
+                or "심즈4 크리에이터"
+            )
+            if str(author).strip().lower() == "tmex":
+                author = "TwistedMexi"
 
         # 깔끔한 카드 타이틀 생성 (WW 애니메이션은 개별 팩 표시명/파일명을 우선 유지하여 다중 팩 구분 지원)
         anim_display_name = (
