@@ -66,7 +66,7 @@ def resolve_ui_entry() -> Path:
 class Sims4ModUpdaterAPI:
     """pywebview 프론트엔드(ui/app.js)와 Python 백엔드(src/*)를 연결하는 엔드포인트 클래스."""
 
-    SCAN_CACHE_SCHEMA_VERSION = 41
+    SCAN_CACHE_SCHEMA_VERSION = 42
 
     @staticmethod
     def _is_variant_installed(vc: Dict[str, Any], unit_names_low: set[str]) -> bool:
@@ -120,6 +120,34 @@ class Sims4ModUpdaterAPI:
             if f"{stem_low}.package" in unit_names_low or f"{stem_low}.ts4script" in unit_names_low:
                 return True
         return False
+
+    @staticmethod
+    def _disambiguate_exclusive_variant_choices(
+        choices: List[Dict[str, Any]],
+        manifest_asset_name: str = "",
+        option_modal_mode: str = "",
+    ) -> None:
+        """상호 배타적(택1) 아카이브 프리셋들이 동일한 내부 .package 파일명을 공유해 동시에 installed=True가 될 때,
+        매니페스트의 installed_asset_name 기록(우선) 또는 첫 번째 권장 프리셋 1개만 installed=True로 정규화합니다.
+        """
+        mode_low = str(option_modal_mode or "").strip().lower()
+        if mode_low in ("rpo_channel", "ww_channel", "pep_channel", "multi_file_select"):
+            return
+        installed_indices = [idx for idx, vc in enumerate(choices) if vc.get("installed")]
+        if len(installed_indices) <= 1:
+            return
+        m_leaf = Path(str(manifest_asset_name or "").replace("\\", "/")).name.strip().lower()
+        preferred_idx = next(
+            (
+                idx
+                for idx in installed_indices
+                if m_leaf
+                and Path(str(choices[idx].get("file_name") or "").replace("\\", "/")).name.strip().lower() == m_leaf
+            ),
+            installed_indices[0],
+        )
+        for idx in installed_indices:
+            choices[idx]["installed"] = idx == preferred_idx
 
     def __init__(self, base_dir: Path = BASE_DIR) -> None:
         self.base_dir = base_dir.resolve()
@@ -257,6 +285,7 @@ class Sims4ModUpdaterAPI:
                 return ""
             is_full_mods = target_root == mods_res and mods_res.name.strip().lower() == "mods"
             entries: List[str] = []
+            cc_only_top_dirs: List[Path] = []
             for dirpath_str, dirnames, filenames in os.walk(target_root):
                 cur_dir = Path(dirpath_str)
                 is_root = cur_dir == target_root
@@ -272,6 +301,7 @@ class Sims4ModUpdaterAPI:
                         and not ModScanner._is_ww_animation_folder_name(dname, allow_cc_prefix=True)
                         and dname.strip().lower() != "ww cc"
                     ):
+                        cc_only_top_dirs.append(cur_dir / dname)
                         continue
                     kept_dirs.append(dname)
                 dirnames[:] = kept_dirs
@@ -286,6 +316,41 @@ class Sims4ModUpdaterAPI:
                         entries.append(f"{rel}|{st.st_size}|{int(st.st_mtime)}")
                     except OSError:
                         continue
+
+            for cc_top in cc_only_top_dirs:
+                anim_roots: List[Path] = []
+                for dirpath_str, dirnames, _ in os.walk(cc_top):
+                    cur_dir = Path(dirpath_str)
+                    keep_walking: List[str] = []
+                    for dname in dirnames:
+                        if ModScanner._is_backup_folder_name(dname):
+                            continue
+                        if (
+                            ModScanner._is_pose_folder_name(dname)
+                            or ModScanner._is_ww_animation_folder_name(dname, allow_cc_prefix=True)
+                            or ModScanner._is_ww_parent_folder(dname)
+                        ):
+                            anim_roots.append(cur_dir / dname)
+                            continue
+                        keep_walking.append(dname)
+                    dirnames[:] = keep_walking
+                for anim_root in anim_roots:
+                    for dirpath_str, dirnames, filenames in os.walk(anim_root):
+                        cur_dir = Path(dirpath_str)
+                        dirnames[:] = [
+                            d for d in dirnames if not ModScanner._is_backup_folder_name(d)
+                        ]
+                        for fn in filenames:
+                            ext = os.path.splitext(fn)[1].lower()
+                            if ext not in (".package", ".ts4script"):
+                                continue
+                            fpath = cur_dir / fn
+                            try:
+                                st = fpath.stat()
+                                rel = str(fpath.relative_to(target_root)).replace("\\", "/").lower()
+                                entries.append(f"{rel}|{st.st_size}|{int(st.st_mtime)}")
+                            except OSError:
+                                continue
             entries.sort()
             h = hashlib.sha256()
             for row in entries:
@@ -1153,6 +1218,11 @@ class Sims4ModUpdaterAPI:
                 for vc in (catalog_hit.get("option_presets") or [])
                 if isinstance(vc, dict) and vc.get("file_name")
             ]
+            self._disambiguate_exclusive_variant_choices(
+                cat_option_choices,
+                manifest_asset_name=manifest_asset_name,
+                option_modal_mode=cat_modal_mode,
+            )
             cat_selected_variant = ""
             if cat_modal_mode == "rpo_channel":
                 cat_selected_variant = f"rpo_channel:{rpo_channel}"
@@ -1613,6 +1683,11 @@ class Sims4ModUpdaterAPI:
             for vc in raw_variant_choices
             if isinstance(vc, dict) and vc.get("file_name")
         ]
+        self._disambiguate_exclusive_variant_choices(
+            variant_choices,
+            manifest_asset_name=manifest_asset_name,
+            option_modal_mode=option_modal_mode,
+        )
         selected_variant = ""
         if option_modal_mode == "rpo_channel":
             selected_variant = f"rpo_channel:{rpo_channel}"
@@ -2417,6 +2492,9 @@ class Sims4ModUpdaterAPI:
             if not matched:
                 return {"ok": False, "error": "유효하지 않은 설치 옵션입니다."}
 
+            prev_selected_low = str(
+                entry.get("selectedVariant") or update_info.get("selected_variant") or ""
+            ).strip().lower()
             update_info["selected_variant"] = matched["file_name"]
             entry["selectedVariant"] = matched["file_name"]
 
@@ -2468,7 +2546,22 @@ class Sims4ModUpdaterAPI:
                 if is_all_mode:
                     addon_changed = False
             else:
-                variant_changed = not self._is_variant_installed(matched, unit_names_low)
+                matched_entry_vc = next(
+                    (
+                        vc
+                        for vc in (entry.get("variantChoices") or [])
+                        if isinstance(vc, dict)
+                        and str(vc.get("file_name") or "").lower() == chosen_name.lower()
+                    ),
+                    None,
+                )
+                if matched_entry_vc is not None and "installed" in matched_entry_vc:
+                    variant_changed = not bool(matched_entry_vc.get("installed"))
+                else:
+                    new_selected_low = str(matched.get("file_name") or "").strip().lower()
+                    variant_changed = (not self._is_variant_installed(matched, unit_names_low)) or (
+                        bool(prev_selected_low) and prev_selected_low != new_selected_low
+                    )
             is_manual_only = bool(
                 update_info.get("requires_browser")
                 or update_info.get("is_early_access")
