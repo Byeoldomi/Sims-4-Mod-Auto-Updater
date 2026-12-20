@@ -623,7 +623,160 @@ class V018MediumSeverityFixesTests(unittest.TestCase):
             self.assertEqual(mods[0]["author"], "midnitetech")
 
     def test_scan_cache_schema_version_bumped_for_v018(self):
-        self.assertGreaterEqual(app_main.Sims4ModUpdaterAPI.SCAN_CACHE_SCHEMA_VERSION, 41)
+        self.assertGreaterEqual(app_main.Sims4ModUpdaterAPI.SCAN_CACHE_SCHEMA_VERSION, 42)
+
+    def test_refreshed_main_menu_3_alternative_logo_groups_and_verifies_without_legacy_collision(self):
+        from src.scanner import ModScanner
+        from src.utils import verify_downloaded_mod_file
+
+        v3_hit = check_known_catalog("SimMattically_RefreshedMainMenu3_Optional_AlternativeLogo.package")
+        self.assertIsNotNone(v3_hit)
+        self.assertEqual(v3_hit["matched_catalog"], "Refreshed Main Menu 3")
+
+        legacy_hit = check_known_catalog("SimMattically_RefreshedMainMenu_Optional_AlternativeLogo.package")
+        self.assertIsNotNone(legacy_hit)
+        self.assertEqual(
+            legacy_hit["matched_catalog"],
+            "SimMattically_RefreshedMainMenu_Optional_AlternativeLogo",
+        )
+
+        self.assertIsNone(check_known_catalog("SomeOtherMod_Optional_AlternativeLogo.package"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            mods_dir = Path(tmp) / "Mods"
+            rm3_dir = mods_dir / "MOD" / "Refreshed Main Menu 3"
+            rm3_dir.mkdir(parents=True)
+            base_p = rm3_dir / "SimMattically_RefreshedMainMenu3_BASE.package"
+            logo_p = rm3_dir / "SimMattically_RefreshedMainMenu3_Optional_AlternativeLogo.package"
+            base_p.write_bytes(b"DBPF" + b"\x00" * 128)
+            logo_p.write_bytes(b"DBPF" + b"\x00" * 128)
+
+            units = ModScanner(mods_dir).scan_updatable_mod_units()
+            self.assertEqual(len(units), 1)
+            self.assertEqual(units[0]["package_count"], 2)
+
+            verify_downloaded_mod_file(
+                logo_p,
+                expected_target_name="SimMattically_RefreshedMainMenu3_BASE.package",
+                target_dir=rm3_dir,
+            )
+
+    def test_pin_verified_url_does_not_overwrite_manifest_on_transient_read_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mods_dir = root / "Mods"
+            mods_dir.mkdir(parents=True)
+            manifest_path = root / "mods_manifest.json"
+            updater = ModUpdater(mods_dir, manifest_path)
+            existing_mods = [
+                {
+                    "name": "ExistingA.package",
+                    "local_file": "ExistingA.package",
+                    "pinned_page_url": "https://www.patreon.com/posts/existing-a-1",
+                },
+                {
+                    "name": "ExistingB.package",
+                    "local_file": "ExistingB.package",
+                    "pinned_page_url": "https://www.patreon.com/posts/existing-b-2",
+                },
+            ]
+            updater.save_manifest(existing_mods)
+            ModUpdater._MANIFEST_CACHE.clear()
+
+            orig_open = open
+
+            def _locked_read_open(file, mode="r", *args, **kwargs):
+                if Path(file).resolve() == manifest_path.resolve() and "r" in mode:
+                    raise PermissionError("Transient file lock during read")
+                return orig_open(file, mode, *args, **kwargs)
+
+            with patch("builtins.open", side_effect=_locked_read_open):
+                updater.pin_verified_url(
+                    {"name": "NewMod.package", "folder_name": "MOD"},
+                    "https://www.patreon.com/posts/new-mod-3",
+                    latest_ver="1.0",
+                    local_file_name="NewMod.package",
+                )
+
+            preserved = updater.load_manifest()
+            self.assertEqual(len(preserved), 2)
+            self.assertEqual(
+                {m["name"] for m in preserved},
+                {"ExistingA.package", "ExistingB.package"},
+            )
+
+    def test_playground_duplicate_package_presets_disambiguate_and_allow_variant_switch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base_dir = Path(tmp)
+            mods_dir = base_dir / "Mods"
+            pg_dir = mods_dir / "MOD" / "Playgrounds"
+            pg_dir.mkdir(parents=True)
+            pg_pkg = pg_dir / "PlaygroundAllAges.package"
+            pg_pkg.write_bytes(b"DBPF" + b"\x00" * 128)
+            (base_dir / "config.json").write_text(
+                json.dumps({"mods_folder": str(mods_dir)}), encoding="utf-8"
+            )
+            (base_dir / "mods_manifest.json").write_text(
+                json.dumps(
+                    {
+                        "mods": [
+                            {
+                                "name": "PlaygroundAllAges.package",
+                                "local_file": "PlaygroundAllAges.package",
+                                "pinned_page_url": "https://modthesims.info/d/637343/teens-and-adults-can-play-on-playgrounds.html",
+                                "current_version": "2023.03.28",
+                                "installed_asset_name": "PlaygroundAllAges-IncToddlers.rar",
+                            }
+                        ]
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            api = app_main.Sims4ModUpdaterAPI(base_dir=base_dir)
+            scan_res = api.scan_mods(check_remote=False)
+            self.assertTrue(scan_res.get("ok"))
+            entry = scan_res["mods"][0]
+            installed_vcs = [vc["file_name"] for vc in entry["variantChoices"] if vc.get("installed")]
+            self.assertEqual(installed_vcs, ["PlaygroundAllAges-IncToddlers.rar"])
+
+            # 최신 상태에서 PlaygroundAllAges.rar(유아·노인 제외)로 전환 시 '옵션 변경' 활성화 확인
+            mod_id = entry["id"]
+            with api._cache_lock:
+                api._mod_cache[mod_id]["entry"]["statusType"] = "latest"
+                api._mod_cache[mod_id]["entry"]["statusText"] = "최신버전"
+            sw_res = api.set_mod_variant(mod_id, "PlaygroundAllAges.rar")
+            self.assertTrue(sw_res.get("ok"))
+            self.assertEqual(sw_res["entry"]["statusType"], "update")
+            self.assertEqual(sw_res["entry"]["statusText"], "옵션 변경")
+
+    def test_local_fingerprint_detects_ww_animation_changes_inside_top_cc_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base_dir = Path(tmp)
+            mods_dir = base_dir / "Mods"
+            cc_dir = mods_dir / "7 CC"
+            cc_dir.mkdir(parents=True)
+            (cc_dir / "PlainHairCC.package").write_bytes(b"DBPF" + b"\x00" * 64)
+            (base_dir / "config.json").write_text(
+                json.dumps({"mods_folder": str(mods_dir)}), encoding="utf-8"
+            )
+
+            api = app_main.Sims4ModUpdaterAPI(base_dir=base_dir)
+            api._save_daily_scan_cache(
+                mods_dir,
+                mods_list=[],
+                summary={"total": 0, "update": 0, "conflict": 0, "latest": 0},
+                mod_cache={},
+                scan_subfolder="",
+            )
+            self.assertIsNotNone(api._load_daily_scan_cache(mods_dir))
+
+            # 최상위 CC 폴더 하위에 WW 애니메이션 폴더가 새로 추가되면 지문이 변해 당일 캐시가 무효화되어야 함
+            sub_anim_dir = cc_dir / "WW Animations"
+            sub_anim_dir.mkdir(parents=True)
+            (sub_anim_dir / "WW_Amra72_Animations.package").write_bytes(b"DBPF" + b"\x00" * 64)
+
+            self.assertIsNone(api._load_daily_scan_cache(mods_dir))
 
     def test_empty_and_corrupt_manifest_self_heals_without_error(self):
         with tempfile.TemporaryDirectory() as tmp:

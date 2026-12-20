@@ -50,7 +50,7 @@ class ModUpdater:
         self.manifest_path = manifest_path
         self.backup_manager = backup_manager
 
-    def _recover_invalid_manifest(self, raw_text: str) -> None:
+    def _recover_invalid_manifest(self, raw_text: str) -> bool:
         """비어 있거나 손상된 mods_manifest.json을 백업 후 기본 구조({"mods": []})로 안전하게 복구합니다."""
         try:
             if raw_text.strip():
@@ -61,15 +61,16 @@ class ModUpdater:
                 try:
                     shutil.copy2(self.manifest_path, backup_path)
                 except OSError:
-                    pass
+                    return False
             self.save_manifest([])
+            return True
         except Exception:
-            pass
+            return False
 
-    def load_manifest(self) -> List[Dict[str, Any]]:
-        """모드 목록 매니페스트를 로드합니다. (동일 파일 mtime/size 기준 스레드 안전 메모리 캐싱)"""
+    def _load_manifest_with_status(self) -> Tuple[List[Dict[str, Any]], bool]:
+        """매니페스트 목록과 읽기 성공 여부(저장 안전 여부)를 함께 반환합니다."""
         if not self.manifest_path.exists():
-            return []
+            return [], True
         try:
             with self._MANIFEST_CACHE_LOCK:
                 st = self.manifest_path.stat()
@@ -77,28 +78,28 @@ class ModUpdater:
                 sig = (int(getattr(st, "st_mtime_ns", int(st.st_mtime * 1e9))), int(st.st_size))
                 cached = self._MANIFEST_CACHE.get(cache_key)
                 if cached and cached[0] == sig:
-                    return copy.deepcopy(cached[1])
+                    return copy.deepcopy(cached[1]), True
 
                 if st.st_size == 0:
-                    self._recover_invalid_manifest("")
-                    return []
+                    ok = self._recover_invalid_manifest("")
+                    return [], ok
 
                 with open(self.manifest_path, "r", encoding="utf-8-sig") as f:
                     raw_text = f.read()
 
                 if not raw_text.strip():
-                    self._recover_invalid_manifest(raw_text)
-                    return []
+                    ok = self._recover_invalid_manifest(raw_text)
+                    return [], ok
 
                 try:
                     data = json.loads(raw_text)
                 except json.JSONDecodeError:
-                    self._recover_invalid_manifest(raw_text)
-                    return []
+                    ok = self._recover_invalid_manifest(raw_text)
+                    return [], ok
 
                 if not isinstance(data, dict):
-                    self._recover_invalid_manifest(raw_text)
-                    return []
+                    ok = self._recover_invalid_manifest(raw_text)
+                    return [], ok
 
                 raw_mods_data = data.get("mods", [])
                 if not isinstance(raw_mods_data, list):
@@ -125,10 +126,15 @@ class ModUpdater:
                     mods_data.append(entry)
 
                 self._MANIFEST_CACHE[cache_key] = (sig, copy.deepcopy(mods_data))
-                return copy.deepcopy(mods_data)
+                return copy.deepcopy(mods_data), True
         except Exception as e:
             print(f"[!] 매니페스트 읽기 실패: {e}")
-            return []
+            return [], False
+
+    def load_manifest(self) -> List[Dict[str, Any]]:
+        """모드 목록 매니페스트를 로드합니다. (동일 파일 mtime/size 기준 스레드 안전 메모리 캐싱)"""
+        mods, _ = self._load_manifest_with_status()
+        return mods
 
     def save_manifest(self, mods: List[Dict[str, Any]]) -> None:
         """매니페스트 변경 사항을 임시 파일 + 원자적 교체(os.replace)로 안전하게 저장합니다."""
@@ -201,7 +207,9 @@ class ModUpdater:
             return
         try:
             with self._MANIFEST_CACHE_LOCK:
-                mods = self.load_manifest()
+                mods, load_ok = self._load_manifest_with_status()
+                if not load_ok:
+                    return
                 t_name = (local_file_name or mod.get("name") or "").strip()
                 f_name = (mod.get("folder_name") or mod.get("install_folder") or t_name).strip()
                 clean_asset = (asset_name or "").strip()
