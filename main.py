@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -65,14 +66,24 @@ def resolve_ui_entry() -> Path:
 class Sims4ModUpdaterAPI:
     """pywebview 프론트엔드(ui/app.js)와 Python 백엔드(src/*)를 연결하는 엔드포인트 클래스."""
 
-    SCAN_CACHE_SCHEMA_VERSION = 39
+    SCAN_CACHE_SCHEMA_VERSION = 41
 
     @staticmethod
     def _is_variant_installed(vc: Dict[str, Any], unit_names_low: set[str]) -> bool:
-        fn_low = str(vc.get("file_name") or "").strip().lower()
+        fn_low = Path(str(vc.get("file_name") or "").replace("\\", "/")).name.strip().lower()
         if not fn_low or not unit_names_low:
             return False
         if fn_low in unit_names_low:
+            return True
+        excl = [str(t).strip().lower() for t in (vc.get("exclude_tokens") or []) if str(t).strip()]
+        if excl and any(any(et in un for un in unit_names_low) for et in excl):
+            return False
+        m_files = [
+            Path(str(mf).replace("\\", "/")).name.strip().lower()
+            for mf in (vc.get("member_files") or [])
+            if str(mf).strip()
+        ]
+        if m_files and any(mf in unit_names_low for mf in m_files):
             return True
         toks = [str(t).strip().lower() for t in (vc.get("match_tokens") or []) if str(t).strip()]
         if not toks:
@@ -81,6 +92,33 @@ class Sims4ModUpdaterAPI:
                     toks.append(auto_tok)
         if toks:
             return any(all(tok in un for tok in toks) for un in unit_names_low)
+        if fn_low.endswith((".zip", ".rar", ".7z")) and not m_files:
+            stem_low = Path(fn_low).stem.lower()
+            if f"{stem_low}.package" in unit_names_low or f"{stem_low}.ts4script" in unit_names_low:
+                return True
+        return False
+
+    @staticmethod
+    def _is_addon_installed(oa: Dict[str, Any], unit_names_low: set[str]) -> bool:
+        fn_low = Path(str(oa.get("file_name") or "").replace("\\", "/")).name.strip().lower()
+        if not fn_low or not unit_names_low:
+            return False
+        if fn_low in unit_names_low:
+            return True
+        m_files = [
+            Path(str(mf).replace("\\", "/")).name.strip().lower()
+            for mf in (oa.get("member_files") or [])
+            if str(mf).strip()
+        ]
+        if m_files and any(mf in unit_names_low for mf in m_files):
+            return True
+        m_prefixes = [str(mp).strip().lower() for mp in (oa.get("member_prefixes") or []) if str(mp).strip()]
+        if m_prefixes and any(any(un.startswith(mp) for mp in m_prefixes) for un in unit_names_low):
+            return True
+        if fn_low.endswith((".zip", ".rar", ".7z")) and not m_files and not m_prefixes:
+            stem_low = Path(fn_low).stem.lower()
+            if f"{stem_low}.package" in unit_names_low or f"{stem_low}.ts4script" in unit_names_low:
+                return True
         return False
 
     def __init__(self, base_dir: Path = BASE_DIR) -> None:
@@ -161,7 +199,7 @@ class Sims4ModUpdaterAPI:
     def _resolve_scan_target(self, mods_folder: Path) -> Tuple[Path, str]:
         """설정된 하위 폴더(scan_subfolder)가 유효하면 (하위 폴더 Path, 상대 경로)를, 아니면 (전체 Mods, '')를 반환합니다."""
         raw_sub = self.config_manager.scan_subfolder
-        if not raw_sub or not str(mods_folder).strip() or not mods_folder.exists():
+        if not raw_sub or not self._is_valid_mods_folder(mods_folder):
             return mods_folder, ""
         try:
             mods_resolved = mods_folder.resolve()
@@ -201,6 +239,62 @@ class Sims4ModUpdaterAPI:
         except Exception:
             pass
 
+    @staticmethod
+    def _compute_local_mods_fingerprint(
+        mods_folder: Path, scan_subfolder: str = ""
+    ) -> str:
+        """스캔 대상 폴더 내 모드 파일(.package/.ts4script)의 추가·삭제·변경을 빠르게 감지하기 위한 지문 해시를 계산합니다."""
+        try:
+            mods_res = mods_folder.resolve()
+            if not mods_res.exists() or not mods_res.is_dir():
+                return ""
+            target_root = (
+                (mods_res / scan_subfolder).resolve()
+                if str(scan_subfolder or "").strip()
+                else mods_res
+            )
+            if not target_root.exists() or not target_root.is_dir():
+                return ""
+            is_full_mods = target_root == mods_res and mods_res.name.strip().lower() == "mods"
+            entries: List[str] = []
+            for dirpath_str, dirnames, filenames in os.walk(target_root):
+                cur_dir = Path(dirpath_str)
+                is_root = cur_dir == target_root
+                kept_dirs: List[str] = []
+                for dname in dirnames:
+                    if ModScanner._is_backup_folder_name(dname):
+                        continue
+                    if (
+                        is_full_mods
+                        and is_root
+                        and ModScanner._is_cc_folder_name(dname)
+                        and not ModScanner._is_pose_folder_name(dname)
+                        and not ModScanner._is_ww_animation_folder_name(dname, allow_cc_prefix=True)
+                        and dname.strip().lower() != "ww cc"
+                    ):
+                        continue
+                    kept_dirs.append(dname)
+                dirnames[:] = kept_dirs
+                for fn in filenames:
+                    ext = os.path.splitext(fn)[1].lower()
+                    if ext not in (".package", ".ts4script"):
+                        continue
+                    fpath = cur_dir / fn
+                    try:
+                        st = fpath.stat()
+                        rel = str(fpath.relative_to(target_root)).replace("\\", "/").lower()
+                        entries.append(f"{rel}|{st.st_size}|{int(st.st_mtime)}")
+                    except OSError:
+                        continue
+            entries.sort()
+            h = hashlib.sha256()
+            for row in entries:
+                h.update(row.encode("utf-8", errors="ignore"))
+                h.update(b"\n")
+            return h.hexdigest()
+        except Exception:
+            return ""
+
     def _save_daily_scan_cache(
         self,
         mods_folder: Path,
@@ -212,12 +306,14 @@ class Sims4ModUpdaterAPI:
         """당일(자정 전까지) 재사용할 모드 스캔 결과를 디스크(scan_cache.json)에 저장합니다."""
         cache_path = self._resolve_scan_cache_path()
         now = datetime.datetime.now()
+        local_fp = self._compute_local_mods_fingerprint(mods_folder, scan_subfolder=scan_subfolder)
         payload = {
             "schema_version": self.SCAN_CACHE_SCHEMA_VERSION,
             "scan_date": now.date().isoformat(),
             "scanned_at": now.strftime("%Y-%m-%d %H:%M:%S"),
             "mods_folder": str(mods_folder.resolve()),
             "scan_subfolder": str(scan_subfolder or ""),
+            "local_fingerprint": local_fp,
             "rpo_channel": self.config_manager.rpo_channel,
             "ww_channel": self.config_manager.ww_channel,
             "pep_channel": self.config_manager.pep_channel,
@@ -290,6 +386,15 @@ class Sims4ModUpdaterAPI:
                 return None
         except Exception:
             return None
+
+        cached_fp = str(data.get("local_fingerprint") or "").strip()
+        if cached_fp:
+            current_fp = self._compute_local_mods_fingerprint(
+                mods_folder, scan_subfolder=scan_subfolder
+            )
+            if current_fp and current_fp != cached_fp:
+                self._clear_daily_scan_cache()
+                return None
 
         mods_list = data.get("mods")
         mod_cache = data.get("mod_cache")
@@ -1026,8 +1131,11 @@ class Sims4ModUpdaterAPI:
                     "file_name": str(vc.get("file_name") or ""),
                     "label": str(vc.get("label") or vc.get("file_name") or ""),
                     "description": str(vc.get("description") or ""),
+                    "download_url": str(vc.get("download_url") or ""),
                     "channel": str(vc.get("channel") or ""),
                     "match_tokens": list(vc.get("match_tokens") or []),
+                    "exclude_tokens": list(vc.get("exclude_tokens") or []),
+                    "member_files": list(vc.get("member_files") or []),
                     "installed": (
                         str(vc.get("channel") or "") == rpo_channel
                         if cat_modal_mode == "rpo_channel"
@@ -1065,7 +1173,10 @@ class Sims4ModUpdaterAPI:
                 {
                     "file_name": str(oa.get("file_name") or ""),
                     "label": str(oa.get("label") or oa.get("file_name") or ""),
-                    "installed": str(oa.get("file_name") or "").strip().lower() in p1_names_low,
+                    "download_url": str(oa.get("download_url") or ""),
+                    "member_files": list(oa.get("member_files") or []),
+                    "member_prefixes": list(oa.get("member_prefixes") or []),
+                    "installed": self._is_addon_installed(oa, p1_names_low),
                 }
                 for oa in (catalog_hit.get("optional_addons") or [])
                 if isinstance(oa, dict) and oa.get("file_name")
@@ -1467,14 +1578,24 @@ class Sims4ModUpdaterAPI:
         option_modal_mode = str(
             update_info.get("option_modal_mode") or catalog_hit.get("option_modal_mode") or ""
         )
-        raw_variant_choices = update_info.get("variant_choices") or catalog_hit.get("option_presets") or []
+        raw_variant_choices = (
+            update_info.get("variant_choices")
+            or update_info.get("catalog_option_presets")
+            or catalog_hit.get("option_presets")
+            or []
+        )
+        if not update_info.get("variant_choices") and raw_variant_choices:
+            update_info["variant_choices"] = list(raw_variant_choices)
         variant_choices = [
             {
                 "file_name": str(vc.get("file_name") or ""),
                 "label": str(vc.get("label") or vc.get("file_name") or ""),
                 "description": str(vc.get("description") or ""),
+                "download_url": str(vc.get("download_url") or ""),
                 "channel": str(vc.get("channel") or ""),
                 "match_tokens": list(vc.get("match_tokens") or []),
+                "exclude_tokens": list(vc.get("exclude_tokens") or []),
+                "member_files": list(vc.get("member_files") or []),
                 "installed": (
                     str(vc.get("channel") or "") == rpo_channel
                     if option_modal_mode == "rpo_channel"
@@ -1518,7 +1639,10 @@ class Sims4ModUpdaterAPI:
             {
                 "file_name": str(oa.get("file_name") or ""),
                 "label": str(oa.get("label") or oa.get("file_name") or ""),
-                "installed": str(oa.get("file_name") or "").strip().lower() in unit_names_low,
+                "download_url": str(oa.get("download_url") or ""),
+                "member_files": list(oa.get("member_files") or []),
+                "member_prefixes": list(oa.get("member_prefixes") or []),
+                "installed": self._is_addon_installed(oa, unit_names_low),
             }
             for oa in raw_optional_addons
             if isinstance(oa, dict) and oa.get("file_name")
@@ -1651,9 +1775,7 @@ class Sims4ModUpdaterAPI:
             return sel_resolved, ""
 
         if (
-            current_mods_folder is not None
-            and str(current_mods_folder).strip()
-            and current_mods_folder.exists()
+            Sims4ModUpdaterAPI._is_valid_mods_folder(current_mods_folder)
             and current_mods_folder.resolve().name.strip().lower() == "mods"
         ):
             cur_mods_res = current_mods_folder.resolve()
@@ -2086,8 +2208,10 @@ class Sims4ModUpdaterAPI:
 
         base_candidates: List[Path] = []
         for b in (configured_mods, mods_folder):
-            if b is not None and str(b).strip():
+            if self._is_valid_mods_folder(b):
                 base_candidates.append(b)
+        if not base_candidates:
+            return {"ok": False, "error": "유효한 Mods 폴더 경로가 없습니다."}
 
         def _is_within_mods_logical_or_real(cand: Path) -> bool:
             try:
@@ -2135,8 +2259,8 @@ class Sims4ModUpdaterAPI:
         if target_path is None:
             if seen_invalid:
                 return {"ok": False, "error": "허용되지 않은 폴더 경로입니다."}
-            fallback_dir = configured_mods if str(configured_mods).strip() and configured_mods.exists() else mods_folder
-            if not fallback_dir.exists() or not _is_within_mods_logical_or_real(fallback_dir):
+            fallback_dir = configured_mods if self._is_valid_mods_folder(configured_mods) else mods_folder
+            if not self._is_valid_mods_folder(fallback_dir) or not _is_within_mods_logical_or_real(fallback_dir):
                 return {"ok": False, "error": "허용되지 않은 폴더 경로입니다."}
             target_path = Path(os.path.normpath(os.path.abspath(str(fallback_dir))))
 
@@ -2149,7 +2273,11 @@ class Sims4ModUpdaterAPI:
                     os.startfile(norm_target)
             conflict_paths = entry.get("conflictPaths") or []
             if conflict_paths:
-                norm_base = os.path.normpath(os.path.abspath(str(configured_mods if str(configured_mods).strip() and configured_mods.exists() else mods_folder)))
+                norm_base = os.path.normpath(
+                    os.path.abspath(
+                        str(configured_mods if self._is_valid_mods_folder(configured_mods) else mods_folder)
+                    )
+                )
                 rel_list = []
                 for cp in conflict_paths:
                     try:
@@ -2240,7 +2368,7 @@ class Sims4ModUpdaterAPI:
                 mods_list = [b["entry"] for b in self._mod_cache.values()]
                 cache_snapshot = dict(self._mod_cache)
             summary = self._summarize_mods(mods_list)
-            if str(mods_folder).strip() and mods_folder.exists():
+            if self._is_valid_mods_folder(mods_folder):
                 _, cur_scan_sub = self._resolve_scan_target(mods_folder)
                 self._save_daily_scan_cache(
                     mods_folder, mods_list, summary, cache_snapshot, scan_subfolder=cur_scan_sub
@@ -2311,7 +2439,11 @@ class Sims4ModUpdaterAPI:
                         clean_addons.append(allowed_map[req_low])
                 update_info["selected_addons"] = list(clean_addons)
                 entry["selectedAddons"] = list(clean_addons)
-                installed_addons_low = {k for k in allowed_map if k in unit_names_low}
+                installed_addons_low = {
+                    str(oa.get("file_name") or "").strip().lower()
+                    for oa in available_addons
+                    if isinstance(oa, dict) and oa.get("file_name") and self._is_addon_installed(oa, unit_names_low)
+                }
                 chosen_addons_low = {fn.lower() for fn in clean_addons}
                 addon_changed = chosen_addons_low != installed_addons_low
 

@@ -50,9 +50,12 @@ class ConfigManager:
                     defaults = self.get_default_config()
                     defaults.update(data)
 
-                    # 다른 컴퓨터로 이동하여 기존 mods_folder 경로가 존재하지 않는 경우, 현재 PC의 기본 Mods 경로로 자동 재탐색
-                    saved_mods = defaults.get("mods_folder", "")
-                    if not saved_mods or not Path(saved_mods).exists():
+                    # 다른 컴퓨터로 이동하여 기존 mods_folder 경로가 존재하지 않거나 "."으로 잘못 저장된 경우, 현재 PC의 기본 Mods 경로로 자동 재탐색
+                    saved_mods = str(defaults.get("mods_folder") or "").strip()
+                    if saved_mods == ".":
+                        saved_mods = ""
+                        defaults["mods_folder"] = ""
+                    if not saved_mods or not Path(saved_mods).exists() or not Path(saved_mods).is_dir():
                         detected = detect_sims4_mods_folder()
                         if detected:
                             defaults["mods_folder"] = str(detected)

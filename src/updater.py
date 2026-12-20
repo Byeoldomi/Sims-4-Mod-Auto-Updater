@@ -1,8 +1,11 @@
 import copy
 import json
+import os
 import re
+import shutil
 import tempfile
 import threading
+import time
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Tuple
 import requests
@@ -39,7 +42,7 @@ from src.backup import BackupManager
 class ModUpdater:
     """모드 업데이트 관리 엔진"""
 
-    _MANIFEST_CACHE_LOCK = threading.Lock()
+    _MANIFEST_CACHE_LOCK = threading.RLock()
     _MANIFEST_CACHE: Dict[str, Tuple[Tuple[int, int], List[Dict[str, Any]]]] = {}
 
     def __init__(self, mods_folder: Path, manifest_path: Path, backup_manager: Optional[BackupManager] = None):
@@ -47,64 +50,113 @@ class ModUpdater:
         self.manifest_path = manifest_path
         self.backup_manager = backup_manager
 
+    def _recover_invalid_manifest(self, raw_text: str) -> None:
+        """비어 있거나 손상된 mods_manifest.json을 백업 후 기본 구조({"mods": []})로 안전하게 복구합니다."""
+        try:
+            if raw_text.strip():
+                stamp = time.strftime("%Y%m%d_%H%M%S")
+                backup_path = self.manifest_path.with_name(
+                    f"{self.manifest_path.name}.corrupt.{stamp}.bak"
+                )
+                try:
+                    shutil.copy2(self.manifest_path, backup_path)
+                except OSError:
+                    pass
+            self.save_manifest([])
+        except Exception:
+            pass
+
     def load_manifest(self) -> List[Dict[str, Any]]:
         """모드 목록 매니페스트를 로드합니다. (동일 파일 mtime/size 기준 스레드 안전 메모리 캐싱)"""
         if not self.manifest_path.exists():
             return []
         try:
-            st = self.manifest_path.stat()
-            cache_key = str(self.manifest_path.resolve())
-            sig = (int(getattr(st, "st_mtime_ns", int(st.st_mtime * 1e9))), int(st.st_size))
             with self._MANIFEST_CACHE_LOCK:
+                st = self.manifest_path.stat()
+                cache_key = str(self.manifest_path.resolve())
+                sig = (int(getattr(st, "st_mtime_ns", int(st.st_mtime * 1e9))), int(st.st_size))
                 cached = self._MANIFEST_CACHE.get(cache_key)
                 if cached and cached[0] == sig:
                     return copy.deepcopy(cached[1])
 
-            with open(self.manifest_path, "r", encoding="utf-8-sig") as f:
-                data = json.load(f)
+                if st.st_size == 0:
+                    self._recover_invalid_manifest("")
+                    return []
+
+                with open(self.manifest_path, "r", encoding="utf-8-sig") as f:
+                    raw_text = f.read()
+
+                if not raw_text.strip():
+                    self._recover_invalid_manifest(raw_text)
+                    return []
+
+                try:
+                    data = json.loads(raw_text)
+                except json.JSONDecodeError:
+                    self._recover_invalid_manifest(raw_text)
+                    return []
+
+                if not isinstance(data, dict):
+                    self._recover_invalid_manifest(raw_text)
+                    return []
+
                 raw_mods_data = data.get("mods", [])
                 if not isinstance(raw_mods_data, list):
                     raw_mods_data = []
 
-            mods_data: List[Dict[str, Any]] = []
-            for entry in raw_mods_data:
-                if not isinstance(entry, dict):
-                    continue
-                blocked_url = ""
-                for url_key in ("page_url", "download_url", "url", "source_url"):
-                    cand_u = entry.get(url_key)
-                    if cand_u is not None and str(cand_u).strip():
-                        if not is_allowed_download_url(str(cand_u)):
-                            blocked_url = str(cand_u)
-                            break
-                if blocked_url:
-                    entry_name = entry.get("name") or entry.get("local_file") or ""
-                    log_security_warning(
-                        f"[매니페스트 로딩 차단] 허용되지 않는 도메인 링크가 포함된 모드 항목을 목록에서 제외합니다: "
-                        f"name={entry_name!r} | url={blocked_url!r}"
-                    )
-                    continue
-                mods_data.append(entry)
+                mods_data: List[Dict[str, Any]] = []
+                for entry in raw_mods_data:
+                    if not isinstance(entry, dict):
+                        continue
+                    blocked_url = ""
+                    for url_key in ("page_url", "download_url", "url", "source_url"):
+                        cand_u = entry.get(url_key)
+                        if cand_u is not None and str(cand_u).strip():
+                            if not is_allowed_download_url(str(cand_u)):
+                                blocked_url = str(cand_u)
+                                break
+                    if blocked_url:
+                        entry_name = entry.get("name") or entry.get("local_file") or ""
+                        log_security_warning(
+                            f"[매니페스트 로딩 차단] 허용되지 않는 도메인 링크가 포함된 모드 항목을 목록에서 제외합니다: "
+                            f"name={entry_name!r} | url={blocked_url!r}"
+                        )
+                        continue
+                    mods_data.append(entry)
 
-            with self._MANIFEST_CACHE_LOCK:
                 self._MANIFEST_CACHE[cache_key] = (sig, copy.deepcopy(mods_data))
-            return copy.deepcopy(mods_data)
+                return copy.deepcopy(mods_data)
         except Exception as e:
             print(f"[!] 매니페스트 읽기 실패: {e}")
             return []
 
     def save_manifest(self, mods: List[Dict[str, Any]]) -> None:
-        """매니페스트 변경 사항을 저장합니다."""
-        with open(self.manifest_path, "w", encoding="utf-8") as f:
-            json.dump({"mods": mods}, f, indent=4, ensure_ascii=False)
-        try:
-            st = self.manifest_path.stat()
-            cache_key = str(self.manifest_path.resolve())
-            sig = (int(getattr(st, "st_mtime_ns", int(st.st_mtime * 1e9))), int(st.st_size))
-            with self._MANIFEST_CACHE_LOCK:
+        """매니페스트 변경 사항을 임시 파일 + 원자적 교체(os.replace)로 안전하게 저장합니다."""
+        with self._MANIFEST_CACHE_LOCK:
+            self.manifest_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp_path = self.manifest_path.with_name(
+                f"{self.manifest_path.name}.{os.getpid()}.{threading.get_ident()}.tmp"
+            )
+            try:
+                with open(tmp_path, "w", encoding="utf-8") as f:
+                    json.dump({"mods": mods}, f, indent=4, ensure_ascii=False)
+                    f.flush()
+                    os.fsync(f.fileno())
+                os.replace(tmp_path, self.manifest_path)
+            except Exception:
+                try:
+                    if tmp_path.exists():
+                        tmp_path.unlink()
+                except OSError:
+                    pass
+                raise
+            try:
+                st = self.manifest_path.stat()
+                cache_key = str(self.manifest_path.resolve())
+                sig = (int(getattr(st, "st_mtime_ns", int(st.st_mtime * 1e9))), int(st.st_size))
                 self._MANIFEST_CACHE[cache_key] = (sig, copy.deepcopy(mods))
-        except Exception:
-            pass
+            except Exception:
+                pass
 
     def get_pinned_url(self, target_name: str, folder_name: str = "") -> str:
         """mods_manifest.json에 해당 파일명(target_name)으로 검증·고정(Pinning)된 공식 배포 페이지 URL이 있으면 반환합니다.
@@ -148,78 +200,79 @@ class ModUpdater:
                 log_security_warning(f"일반 HTTP 배포 URL 고정(Pinning) 시도 차단: '{page_url}'")
             return
         try:
-            mods = self.load_manifest()
-            t_name = (local_file_name or mod.get("name") or "").strip()
-            f_name = (mod.get("folder_name") or mod.get("install_folder") or t_name).strip()
-            clean_asset = (asset_name or "").strip()
-            clean_rem_sha = str(remote_sha256 or mod.get("remote_sha256") or "").strip().lower()
-            if not t_name:
-                return
+            with self._MANIFEST_CACHE_LOCK:
+                mods = self.load_manifest()
+                t_name = (local_file_name or mod.get("name") or "").strip()
+                f_name = (mod.get("folder_name") or mod.get("install_folder") or t_name).strip()
+                clean_asset = (asset_name or "").strip()
+                clean_rem_sha = str(remote_sha256 or mod.get("remote_sha256") or "").strip().lower()
+                if not t_name:
+                    return
 
-            local_size: Optional[int] = None
-            local_mtime: Optional[int] = None
-            local_sha256 = ""
-            cand_paths: List[str] = []
-            for ip_str in (mod.get("installed_paths") or []):
-                if ip_str and Path(str(ip_str)).name.lower() == t_name.lower():
-                    cand_paths.append(str(ip_str))
-            fp_str = mod.get("file_path") or (
-                mod["selected_file"].get("full_path") if isinstance(mod.get("selected_file"), dict) else ""
-            )
-            if fp_str and (not local_file_name or Path(str(fp_str)).name.lower() == t_name.lower()):
-                cand_paths.append(str(fp_str))
-            for cp_str in cand_paths:
-                try:
-                    cp = Path(cp_str)
-                    if cp.exists() and cp.is_file():
-                        st = cp.stat()
-                        local_size = int(st.st_size)
-                        local_mtime = int(st.st_mtime)
-                        local_sha256 = get_cached_file_sha256(cp)
+                local_size: Optional[int] = None
+                local_mtime: Optional[int] = None
+                local_sha256 = ""
+                cand_paths: List[str] = []
+                for ip_str in (mod.get("installed_paths") or []):
+                    if ip_str and Path(str(ip_str)).name.lower() == t_name.lower():
+                        cand_paths.append(str(ip_str))
+                fp_str = mod.get("file_path") or (
+                    mod["selected_file"].get("full_path") if isinstance(mod.get("selected_file"), dict) else ""
+                )
+                if fp_str and (not local_file_name or Path(str(fp_str)).name.lower() == t_name.lower()):
+                    cand_paths.append(str(fp_str))
+                for cp_str in cand_paths:
+                    try:
+                        cp = Path(cp_str)
+                        if cp.exists() and cp.is_file():
+                            st = cp.stat()
+                            local_size = int(st.st_size)
+                            local_mtime = int(st.st_mtime)
+                            local_sha256 = get_cached_file_sha256(cp)
+                            break
+                    except OSError:
+                        continue
+
+                updated = False
+                for entry in mods:
+                    e_name = (entry.get("name") or "").strip().lower()
+                    e_local = (entry.get("local_file") or "").strip().lower()
+                    if t_name.lower() in (e_name, e_local):
+                        entry["local_file"] = t_name
+                        entry["pinned_page_url"] = page_url
+                        if latest_ver:
+                            entry["current_version"] = latest_ver
+                        if clean_asset:
+                            entry["installed_asset_name"] = clean_asset
+                        if local_size is not None:
+                            entry["local_file_size"] = local_size
+                            entry["local_file_mtime"] = local_mtime
+                        if local_sha256:
+                            entry["local_file_sha256"] = local_sha256
+                        if clean_rem_sha:
+                            entry["remote_sha256"] = clean_rem_sha
+                        updated = True
                         break
-                except OSError:
-                    continue
-
-            updated = False
-            for entry in mods:
-                e_name = (entry.get("name") or "").strip().lower()
-                e_local = (entry.get("local_file") or "").strip().lower()
-                if t_name.lower() in (e_name, e_local):
-                    entry["local_file"] = t_name
-                    entry["pinned_page_url"] = page_url
-                    if latest_ver:
-                        entry["current_version"] = latest_ver
+                if not updated:
+                    new_entry: Dict[str, Any] = {
+                        "name": t_name,
+                        "local_file": t_name,
+                        "source_type": mod.get("source_type", "generic_web"),
+                        "install_folder": f_name or t_name,
+                        "pinned_page_url": page_url,
+                        "current_version": latest_ver,
+                    }
                     if clean_asset:
-                        entry["installed_asset_name"] = clean_asset
+                        new_entry["installed_asset_name"] = clean_asset
                     if local_size is not None:
-                        entry["local_file_size"] = local_size
-                        entry["local_file_mtime"] = local_mtime
+                        new_entry["local_file_size"] = local_size
+                        new_entry["local_file_mtime"] = local_mtime
                     if local_sha256:
-                        entry["local_file_sha256"] = local_sha256
+                        new_entry["local_file_sha256"] = local_sha256
                     if clean_rem_sha:
-                        entry["remote_sha256"] = clean_rem_sha
-                    updated = True
-                    break
-            if not updated:
-                new_entry: Dict[str, Any] = {
-                    "name": t_name,
-                    "local_file": t_name,
-                    "source_type": mod.get("source_type", "generic_web"),
-                    "install_folder": f_name or t_name,
-                    "pinned_page_url": page_url,
-                    "current_version": latest_ver,
-                }
-                if clean_asset:
-                    new_entry["installed_asset_name"] = clean_asset
-                if local_size is not None:
-                    new_entry["local_file_size"] = local_size
-                    new_entry["local_file_mtime"] = local_mtime
-                if local_sha256:
-                    new_entry["local_file_sha256"] = local_sha256
-                if clean_rem_sha:
-                    new_entry["remote_sha256"] = clean_rem_sha
-                mods.append(new_entry)
-            self.save_manifest(mods)
+                        new_entry["remote_sha256"] = clean_rem_sha
+                    mods.append(new_entry)
+                self.save_manifest(mods)
         except Exception:
             pass
 
@@ -779,6 +832,7 @@ class ModUpdater:
             option_modal_prompt = ""
             catalog_option_presets: List[Dict[str, Any]] = []
             catalog_optional_addons: List[Dict[str, Any]] = []
+            catalog_only_include_names: List[str] = []
             rpo_channel = str(mod.get("rpo_channel") or "").strip().lower()
             ww_channel = str(mod.get("ww_channel") or "").strip().lower()
             pep_channel = str(mod.get("pep_channel") or "").strip().lower()
@@ -819,6 +873,7 @@ class ModUpdater:
                     option_modal_prompt = str(finder_res.get("option_modal_prompt") or "")
                     catalog_option_presets = list(finder_res.get("option_presets") or [])
                     catalog_optional_addons = list(finder_res.get("optional_addons") or [])
+                    catalog_only_include_names = list(finder_res.get("only_include_names") or [])
                     if finder_res.get("is_unreleased"):
                         is_unreleased_catalog = True
                     finder_diagnostics = dict(finder_res.get("diagnostics") or {})
@@ -1374,6 +1429,27 @@ class ModUpdater:
                     if is_multi_pkg_bundle
                     else detected_fn
                 )
+                eff_modal_mode = str(remote_info.get("option_modal_mode") or option_modal_mode or "").strip().lower()
+                resolved_variant_choices: List[Dict[str, Any]] = list(remote_info.get("variant_choices") or [])
+                if (
+                    not resolved_variant_choices
+                    and catalog_option_presets
+                    and eff_modal_mode not in ("rpo_channel", "ww_channel", "pep_channel", "multi_file_select")
+                ):
+                    rem_url_by_leaf = {
+                        Path(str(r_fn).replace("\\", "/")).name.lower(): str(r_dl)
+                        for r_fn, r_dl in all_rem_files
+                        if r_fn and r_dl
+                    }
+                    for cp in catalog_option_presets:
+                        if not isinstance(cp, dict) or not cp.get("file_name"):
+                            continue
+                        cp_copy = dict(cp)
+                        if not cp_copy.get("download_url"):
+                            cp_leaf = Path(str(cp_copy["file_name"]).replace("\\", "/")).name.lower()
+                            if cp_leaf in rem_url_by_leaf:
+                                cp_copy["download_url"] = rem_url_by_leaf[cp_leaf]
+                        resolved_variant_choices.append(cp_copy)
                 return {
                     "latest_version": detected_ver_label,
                     "has_update": effective_has_update,
@@ -1389,12 +1465,13 @@ class ModUpdater:
                     "detected_filename": display_detected_fn,
                     "is_multi_file_bundle": is_multi_pkg_bundle,
                     "bundle_filenames": bundle_filenames,
-                    "variant_choices": remote_info.get("variant_choices", []),
+                    "variant_choices": resolved_variant_choices,
                     "requires_option_modal": bool(remote_info.get("requires_option_modal") or requires_option_modal),
                     "option_modal_mode": str(remote_info.get("option_modal_mode") or option_modal_mode),
                     "option_modal_prompt": str(remote_info.get("option_modal_prompt") or option_modal_prompt),
                     "catalog_option_presets": catalog_option_presets,
                     "optional_addons": remote_info.get("optional_addons") or catalog_optional_addons,
+                    "only_include_names": catalog_only_include_names,
                     "all_remote_files": all_rem_files,
                     "remote_file_size": remote_file_size,
                     "page_url": final_page_u,
@@ -1530,29 +1607,55 @@ class ModUpdater:
                 except Exception:
                     pass
 
-        variant_choices = update_info.get("variant_choices") or []
+        variant_choices = list(
+            update_info.get("variant_choices")
+            or update_info.get("catalog_option_presets")
+            or []
+        )
         selected_variant = str(update_info.get("selected_variant") or "").strip()
         is_multi_file_select_mode = bool(
             str(update_info.get("option_modal_mode") or "").strip().lower() == "multi_file_select"
             or selected_variant.lower() in ("download_mode:all", "download_mode:select")
         )
-        archive_only_include_names: Optional[set[str]] = None
-        if not is_multi_file_select_mode:
+        mod_file_hint = str(
+            mod.get("file_path")
+            or (mod["selected_file"].get("full_path") if isinstance(mod.get("selected_file"), dict) else "")
+            or ""
+        ).strip()
+        mod_file_leaf_hint = Path(mod_file_hint.replace("\\", "/")).name if mod_file_hint else ""
+        if not variant_choices and selected_variant and not is_multi_file_select_mode:
             try:
                 from src.finder import check_known_catalog
-                _cat_only = check_known_catalog(mod.get("name") or "")
-                if isinstance(_cat_only, dict) and _cat_only.get("only_include_names"):
-                    _only_raw = [
-                        str(x).strip().lower()
-                        for x in (_cat_only.get("only_include_names") or [])
-                        if str(x).strip()
-                    ]
-                    if _only_raw:
-                        archive_only_include_names = set(_only_raw) | {
-                            Path(x).stem.lower() for x in _only_raw
-                        }
+                for _q_vc in (mod.get("name"), mod_file_leaf_hint):
+                    if not _q_vc:
+                        continue
+                    _cat_vc = check_known_catalog(str(_q_vc))
+                    if isinstance(_cat_vc, dict) and _cat_vc.get("option_presets"):
+                        variant_choices = list(_cat_vc.get("option_presets") or [])
+                        break
             except Exception:
                 pass
+        archive_only_include_names: Optional[set[str]] = None
+        if not is_multi_file_select_mode:
+            _raw_only_list = list(update_info.get("only_include_names") or [])
+            if not _raw_only_list:
+                try:
+                    from src.finder import check_known_catalog
+                    for _q_only in (mod.get("name"), mod_file_leaf_hint):
+                        if not _q_only:
+                            continue
+                        _cat_only = check_known_catalog(str(_q_only))
+                        if isinstance(_cat_only, dict) and _cat_only.get("only_include_names"):
+                            _raw_only_list = list(_cat_only.get("only_include_names") or [])
+                            break
+                except Exception:
+                    pass
+            if _raw_only_list:
+                _only_raw = [str(x).strip().lower() for x in _raw_only_list if str(x).strip()]
+                if _only_raw:
+                    archive_only_include_names = set(_only_raw) | {
+                        Path(x).stem.lower() for x in _only_raw
+                    }
         if is_multi_file_select_mode:
             orig_all_pairs = [
                 (str(fn), str(dl))
@@ -1636,47 +1739,174 @@ class ModUpdater:
                 update_info["all_remote_files"] = selected_pairs
                 update_info["is_multi_file_bundle"] = len(selected_pairs) > 1
         elif variant_choices and selected_variant:
+            def _extract_mts_file_id(u_str: str) -> str:
+                m_fid = re.search(r"(?:[?&])file=(\d+)", str(u_str or ""), flags=re.IGNORECASE)
+                return m_fid.group(1) if m_fid else ""
+
+            orig_all = [
+                (str(fn), str(dl))
+                for fn, dl in list(update_info.get("all_remote_files") or [])
+                if fn and dl
+            ]
+            sel_var_low = selected_variant.lower()
+            sel_var_leaf_low = Path(selected_variant.replace("\\", "/")).name.lower()
             sel_choice = next(
-                (vc for vc in variant_choices if str(vc.get("file_name") or "").lower() == selected_variant.lower()),
+                (
+                    vc
+                    for vc in variant_choices
+                    if isinstance(vc, dict)
+                    and (
+                        str(vc.get("file_name") or "").strip().lower() == sel_var_low
+                        or Path(str(vc.get("file_name") or "").replace("\\", "/")).name.lower() == sel_var_leaf_low
+                    )
+                ),
                 None,
             )
-            if sel_choice and sel_choice.get("download_url"):
-                variant_names_low = {
-                    str(vc.get("file_name") or "").lower()
-                    for vc in variant_choices
-                    if vc.get("file_name")
-                }
-                variant_dls_low = {
-                    str(vc.get("download_url") or "").lower()
-                    for vc in variant_choices
-                    if vc.get("download_url")
-                }
-                sel_dl_low = str(sel_choice["download_url"]).lower()
-                orig_all = list(update_info.get("all_remote_files") or [])
-                filtered_all = [
-                    (fn, dl)
-                    for fn, dl in orig_all
-                    if (
-                        str(fn).lower() not in variant_names_low
-                        and str(dl or "").lower() not in variant_dls_low
+            if sel_choice:
+                sel_fn = str(sel_choice.get("file_name") or selected_variant).strip()
+                sel_fn_leaf_low = Path(sel_fn.replace("\\", "/")).name.lower()
+                preset_sel_dl = str(sel_choice.get("download_url") or "").strip()
+                preset_sel_mts_id = _extract_mts_file_id(preset_sel_dl)
+
+                matched_remote_pair = next(
+                    (
+                        (fn, dl)
+                        for fn, dl in orig_all
+                        if Path(str(fn).replace("\\", "/")).name.lower() == sel_fn_leaf_low
+                        or (preset_sel_dl and str(dl).strip().lower() == preset_sel_dl.lower())
+                        or (preset_sel_mts_id and _extract_mts_file_id(dl) == preset_sel_mts_id)
+                    ),
+                    None,
+                )
+                if matched_remote_pair is None:
+                    sel_nk = normalize_mod_filename_key(sel_fn_leaf_low)
+                    other_nks = {
+                        normalize_mod_filename_key(Path(str(vc.get("file_name") or "").replace("\\", "/")).name.lower())
+                        for vc in variant_choices
+                        if isinstance(vc, dict)
+                        and vc.get("file_name")
+                        and Path(str(vc.get("file_name") or "").replace("\\", "/")).name.lower() != sel_fn_leaf_low
+                    }
+                    if sel_nk and sel_nk not in other_nks:
+                        matched_remote_pair = next(
+                            (
+                                (fn, dl)
+                                for fn, dl in orig_all
+                                if normalize_mod_filename_key(Path(str(fn).replace("\\", "/")).name) == sel_nk
+                            ),
+                            None,
+                        )
+
+                resolved_sel_fn = matched_remote_pair[0] if matched_remote_pair else sel_fn
+                resolved_sel_dl = (
+                    matched_remote_pair[1]
+                    if matched_remote_pair
+                    else (
+                        preset_sel_dl
+                        or (
+                            str(update_info.get("download_url") or "").strip()
+                            if Path(str(update_info.get("asset_name") or "").replace("\\", "/")).name.lower() == sel_fn_leaf_low
+                            else ""
+                        )
                     )
-                    or str(fn).lower() == selected_variant.lower()
-                    or str(dl or "").lower() == sel_dl_low
-                ]
-                if not any(
-                    str(fn).lower() == selected_variant.lower()
-                    or str(dl or "").lower() == sel_dl_low
-                    for fn, dl in filtered_all
-                ):
-                    filtered_all.append((sel_choice["file_name"], sel_choice["download_url"]))
-                update_info = dict(update_info)
-                update_info["all_remote_files"] = filtered_all
-                cur_asset_low = str(update_info.get("asset_name") or "").lower()
-                cur_dl_low = str(update_info.get("download_url") or "").lower()
-                if cur_asset_low in variant_names_low or cur_dl_low in variant_dls_low:
-                    update_info["download_url"] = sel_choice["download_url"]
-                    update_info["asset_name"] = sel_choice["file_name"]
-                    update_info["detected_filename"] = sel_choice["file_name"]
+                )
+
+                if resolved_sel_dl:
+                    variant_names_low = {
+                        Path(str(vc.get("file_name") or "").replace("\\", "/")).name.lower()
+                        for vc in variant_choices
+                        if isinstance(vc, dict) and vc.get("file_name")
+                    }
+                    variant_dls_low = {
+                        str(vc.get("download_url") or "").strip().lower()
+                        for vc in variant_choices
+                        if isinstance(vc, dict) and vc.get("download_url")
+                    }
+                    variant_mts_ids = {
+                        fid
+                        for vc in variant_choices
+                        if isinstance(vc, dict)
+                        and (fid := _extract_mts_file_id(str(vc.get("download_url") or "")))
+                    }
+                    sel_dl_low = resolved_sel_dl.lower()
+                    sel_mts_id = _extract_mts_file_id(resolved_sel_dl) or preset_sel_mts_id
+                    res_sel_leaf_low = Path(str(resolved_sel_fn).replace("\\", "/")).name.lower()
+
+                    def _is_selected_item(cand_fn: str, cand_dl: str) -> bool:
+                        c_leaf = Path(str(cand_fn).replace("\\", "/")).name.lower()
+                        c_dl_low = str(cand_dl or "").strip().lower()
+                        c_mts_id = _extract_mts_file_id(cand_dl)
+                        return (
+                            c_leaf in (sel_fn_leaf_low, res_sel_leaf_low)
+                            or c_dl_low == sel_dl_low
+                            or (bool(preset_sel_dl) and c_dl_low == preset_sel_dl.lower())
+                            or (bool(sel_mts_id) and c_mts_id == sel_mts_id)
+                        )
+
+                    def _is_any_variant_item(cand_fn: str, cand_dl: str) -> bool:
+                        c_leaf = Path(str(cand_fn).replace("\\", "/")).name.lower()
+                        c_dl_low = str(cand_dl or "").strip().lower()
+                        c_mts_id = _extract_mts_file_id(cand_dl)
+                        return (
+                            c_leaf in variant_names_low
+                            or (bool(c_dl_low) and c_dl_low in variant_dls_low)
+                            or (bool(c_mts_id) and c_mts_id in variant_mts_ids)
+                        )
+
+                    filtered_all = [
+                        (fn, dl)
+                        for fn, dl in orig_all
+                        if not _is_any_variant_item(fn, dl) or _is_selected_item(fn, dl)
+                    ]
+                    if not any(_is_selected_item(fn, dl) for fn, dl in filtered_all):
+                        filtered_all.insert(0, (resolved_sel_fn, resolved_sel_dl))
+
+                    chosen_opt_set = {
+                        Path(str(x).replace("\\", "/")).name.lower()
+                        for x in (update_info.get("selected_addons") or [])
+                        if str(x).strip()
+                    }
+                    if chosen_opt_set:
+                        existing_filtered_leaves = {
+                            Path(str(fn).replace("\\", "/")).name.lower() for fn, _ in filtered_all
+                        }
+                        for oa in (update_info.get("optional_addons") or []):
+                            if not isinstance(oa, dict):
+                                continue
+                            oa_fn = str(oa.get("file_name") or "").strip()
+                            oa_dl = str(oa.get("download_url") or "").strip()
+                            oa_leaf = Path(oa_fn.replace("\\", "/")).name.lower()
+                            if oa_fn and oa_dl and oa_leaf in chosen_opt_set and oa_leaf not in existing_filtered_leaves:
+                                filtered_all.append((oa_fn, oa_dl))
+                                existing_filtered_leaves.add(oa_leaf)
+
+                    update_info = dict(update_info)
+                    update_info["all_remote_files"] = filtered_all
+                    cur_asset_leaf = Path(str(update_info.get("asset_name") or "").replace("\\", "/")).name.lower()
+                    cur_dl_raw = str(update_info.get("download_url") or "").strip()
+                    all_opt_leaves = {
+                        Path(str(oa.get("file_name") or "").replace("\\", "/")).name.lower()
+                        for oa in (update_info.get("optional_addons") or [])
+                        if isinstance(oa, dict) and oa.get("file_name")
+                    }
+                    if (
+                        matched_remote_pair is not None
+                        or not cur_dl_raw
+                        or _is_any_variant_item(cur_asset_leaf, cur_dl_raw)
+                        or cur_asset_leaf in all_opt_leaves
+                        or len(variant_choices) > 1
+                    ):
+                        update_info["download_url"] = resolved_sel_dl
+                        update_info["asset_name"] = resolved_sel_fn
+                        update_info["detected_filename"] = resolved_sel_fn
+
+                    rem_pkg_after = [
+                        (fn, dl)
+                        for fn, dl in filtered_all
+                        if str(fn).lower().endswith((".package", ".ts4script"))
+                    ]
+                    if update_info.get("is_multi_file_bundle") and len(rem_pkg_after) <= 1:
+                        update_info["is_multi_file_bundle"] = False
 
         download_url = update_info.get("download_url")
         if not download_url:
@@ -1979,10 +2209,45 @@ class ModUpdater:
                     if str(x).strip()
                 }
                 unselected_opt_low = all_opt_low - chosen_opt_low
+                unselected_opt_dicts = [
+                    oa
+                    for oa in optional_addons
+                    if isinstance(oa, dict)
+                    and oa.get("file_name")
+                    and str(oa.get("file_name") or "").strip().lower() in unselected_opt_low
+                ]
+
+                def _matches_addon_dict_list(cand_fn_low: str, addon_dicts: List[Dict[str, Any]]) -> bool:
+                    for _oa in addon_dicts:
+                        _oa_fn = Path(str(_oa.get("file_name") or "").replace("\\", "/")).name.strip().lower()
+                        if not _oa_fn:
+                            continue
+                        if cand_fn_low == _oa_fn:
+                            return True
+                        _m_files = {
+                            Path(str(_mf).replace("\\", "/")).name.strip().lower()
+                            for _mf in (_oa.get("member_files") or [])
+                            if str(_mf).strip()
+                        }
+                        if cand_fn_low in _m_files:
+                            return True
+                        _m_prefs = tuple(
+                            str(_mp).strip().lower()
+                            for _mp in (_oa.get("member_prefixes") or [])
+                            if str(_mp).strip()
+                        )
+                        if _m_prefs and cand_fn_low.startswith(_m_prefs):
+                            return True
+                        if _oa_fn.endswith((".zip", ".rar", ".7z")) and not _m_files and not _m_prefs:
+                            _st = Path(_oa_fn).stem.lower()
+                            if cand_fn_low in (f"{_st}.package", f"{_st}.ts4script"):
+                                return True
+                    return False
 
                 if has_selected_addons_cfg and target_dir.exists():
+                    valid_opt_dicts = [oa for oa in optional_addons if isinstance(oa, dict) and oa.get("file_name")]
                     for opt_f in list(target_dir.iterdir()):
-                        if opt_f.is_file() and opt_f.name.lower() in all_opt_low:
+                        if opt_f.is_file() and _matches_addon_dict_list(opt_f.name.lower(), valid_opt_dicts):
                             _backup_if_exists(opt_f)
 
                 target_fn = selected_file_path.name if selected_file_path else None
@@ -2005,13 +2270,17 @@ class ModUpdater:
                 safe_remove(downloaded_file)
                 safe_remove(temp_extract_dir)
 
-                if has_selected_addons_cfg and unselected_opt_low and not is_multi_file_select_mode:
+                if has_selected_addons_cfg and unselected_opt_dicts and not is_multi_file_select_mode:
                     if target_dir.exists():
                         for rem_opt in list(target_dir.iterdir()):
-                            if rem_opt.is_file() and rem_opt.name.lower() in unselected_opt_low:
+                            if rem_opt.is_file() and _matches_addon_dict_list(rem_opt.name.lower(), unselected_opt_dicts):
                                 _backup_if_exists(rem_opt)
                                 safe_remove(rem_opt)
-                    extracted_paths = [ep for ep in extracted_paths if ep.name.lower() not in unselected_opt_low]
+                    extracted_paths = [
+                        ep
+                        for ep in extracted_paths
+                        if not _matches_addon_dict_list(ep.name.lower(), unselected_opt_dicts)
+                    ]
 
                 for ep in extracted_paths:
                     if ep not in installed_paths:
@@ -2372,13 +2641,87 @@ class ModUpdater:
                             safe_remove(sub_extract_dir)
 
                 if step4_has_selected_addons and step4_unselected_opt_low and target_dir.exists():
+                    step4_unselected_dicts = [
+                        oa
+                        for oa in step4_optional_addons
+                        if isinstance(oa, dict)
+                        and oa.get("file_name")
+                        and str(oa.get("file_name") or "").strip().lower() in step4_unselected_opt_low
+                    ]
+                    protected_step4_low = {ip.name.lower() for ip in installed_paths if ip.exists()}
                     for rem_opt in list(target_dir.iterdir()):
-                        if rem_opt.is_file() and rem_opt.name.lower() in step4_unselected_opt_low:
+                        if not rem_opt.is_file():
+                            continue
+                        rem_low = rem_opt.name.lower()
+                        if rem_low in protected_step4_low:
+                            continue
+                        matched_unselected = rem_low in step4_unselected_opt_low
+                        if not matched_unselected:
+                            for _oa in step4_unselected_dicts:
+                                _oa_fn = Path(str(_oa.get("file_name") or "").replace("\\", "/")).name.strip().lower()
+                                _m_files = {
+                                    Path(str(_mf).replace("\\", "/")).name.strip().lower()
+                                    for _mf in (_oa.get("member_files") or [])
+                                    if str(_mf).strip()
+                                }
+                                _m_prefs = tuple(
+                                    str(_mp).strip().lower()
+                                    for _mp in (_oa.get("member_prefixes") or [])
+                                    if str(_mp).strip()
+                                )
+                                if rem_low in _m_files or (_m_prefs and rem_low.startswith(_m_prefs)):
+                                    matched_unselected = True
+                                    break
+                                if _oa_fn.endswith((".zip", ".rar", ".7z")) and not _m_files and not _m_prefs:
+                                    _st = Path(_oa_fn).stem.lower()
+                                    if rem_low in (f"{_st}.package", f"{_st}.ts4script"):
+                                        matched_unselected = True
+                                        break
+                        if matched_unselected:
                             _backup_if_exists(rem_opt)
                             safe_remove(rem_opt)
 
             # 4-0. 상호 배타적 단일 옵션 파일 교체 시 기존 타 옵션 파일 백업 후 정리
             installed_low_names = {ip.name.lower() for ip in installed_paths if ip.exists()}
+            if variant_choices and not is_multi_file_select_mode and target_dir.exists():
+                variant_pkg_set = {
+                    Path(str(vc.get("file_name") or "").replace("\\", "/")).name.lower()
+                    for vc in variant_choices
+                    if isinstance(vc, dict)
+                    and str(vc.get("file_name") or "").strip().lower().endswith((".package", ".ts4script"))
+                }
+                if len(variant_pkg_set) > 1 and (installed_low_names & variant_pkg_set):
+                    for ex_vp in list(target_dir.iterdir()):
+                        if not ex_vp.is_file():
+                            continue
+                        ex_vp_low = ex_vp.name.lower()
+                        if ex_vp_low in variant_pkg_set and ex_vp_low not in installed_low_names:
+                            _backup_if_exists(ex_vp)
+                            safe_remove(ex_vp)
+            playground_variants = {"playgroundallages.package", "playgroundteens.package"}
+            if (installed_low_names & playground_variants) and target_dir.exists():
+                for ex_pg in list(target_dir.iterdir()):
+                    if not ex_pg.is_file():
+                        continue
+                    ex_pg_low = ex_pg.name.lower()
+                    if ex_pg_low in playground_variants and ex_pg_low not in installed_low_names:
+                        _backup_if_exists(ex_pg)
+                        safe_remove(ex_pg)
+            unspoilable_core_pkgs = {
+                "unspoilable water.package",
+                "unspoilable coffee.package",
+                "unspoilable toddler drinks.package",
+                "unspoilable bar drinks.package",
+                "unspoilable tray drinks.package",
+            }
+            if (installed_low_names & unspoilable_core_pkgs) and target_dir.exists():
+                for ex_ud in list(target_dir.iterdir()):
+                    if not ex_ud.is_file():
+                        continue
+                    ex_ud_low = ex_ud.name.lower()
+                    if ex_ud_low in unspoilable_core_pkgs and ex_ud_low not in installed_low_names:
+                        _backup_if_exists(ex_ud)
+                        safe_remove(ex_ud)
             if any("canvas_frame_override_v" in n for n in installed_low_names):
                 for ex_cf in list(target_dir.iterdir()):
                     if (
