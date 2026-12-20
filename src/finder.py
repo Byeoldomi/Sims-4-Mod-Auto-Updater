@@ -4757,6 +4757,7 @@ KNOWN_CATALOG = [
                 "label": "PlaygroundAllAges-IncToddlers (유아·어린이·청소년·성인 포함 최신 버전 · 택1)",
                 "description": "PlaygroundAllAges.package (유아 포함 전 연령, 노인 제외)",
                 "download_url": "https://chii.modthesims.info/getfile.php?file=2041787&v=1629276736",
+                "match_tokens": ["playgroundallages.package"],
             },
             {
                 "file_name": "PlaygroundAllAges.rar",
@@ -4769,6 +4770,7 @@ KNOWN_CATALOG = [
                 "label": "PlaygroundTeens (어린이·청소년 전용 버전 · 택1)",
                 "description": "PlaygroundTeens.package (성인 제외, 어린이·청소년만 이용)",
                 "download_url": "https://chii.modthesims.info/getfile.php?file=1899782&v=1579702705",
+                "match_tokens": ["playgroundteens.package"],
             },
         ],
         "links": [
@@ -5104,7 +5106,9 @@ KNOWN_CATALOG = [
             "midnitetech_careers_witchcraft.package",
             "midnitetech_careers_xtreme.package",
             "objectives.package",
+            "midnitetech_careers_",
             "allcareers.zip",
+            "allcareers",
             "sims-4-career-67126547",
             "career mega pack",
             "career_mega_pack",
@@ -5593,18 +5597,37 @@ KNOWN_CATALOG = [
                 "label": "Unspoilable_drinks (통합 메인팩 · 물/커피/유아/바/쟁반 음료 5종)",
                 "description": "Unspoilable water / coffee / toddler / bar / tray drinks.package (5개 포함)",
                 "download_url": "https://chii.modthesims.info/getfile.php?file=2001480",
+                "member_files": [
+                    "Unspoilable water.package",
+                    "Unspoilable toddler drinks.package",
+                    "Unspoilable bar drinks.package",
+                ],
             },
             {
                 "file_name": "Unspoilable_coffee.rar",
                 "label": "Unspoilable_coffee (커피 단독 버전)",
                 "description": "Unspoilable coffee.package (1개)",
                 "download_url": "https://chii.modthesims.info/getfile.php?file=2001482",
+                "match_tokens": ["unspoilable coffee.package"],
+                "exclude_tokens": [
+                    "unspoilable water.package",
+                    "unspoilable toddler drinks.package",
+                    "unspoilable bar drinks.package",
+                    "unspoilable tray drinks.package",
+                ],
             },
             {
                 "file_name": "Unspoilable_tray_drinks (backyard stuff dlc).rar",
                 "label": "Unspoilable_tray_drinks (마당 꾸미기 DLC 쟁반 음료 단독 버전)",
                 "description": "Unspoilable tray drinks.package (1개)",
                 "download_url": "https://chii.modthesims.info/getfile.php?file=1929748",
+                "match_tokens": ["unspoilable tray drinks.package"],
+                "exclude_tokens": [
+                    "unspoilable water.package",
+                    "unspoilable toddler drinks.package",
+                    "unspoilable bar drinks.package",
+                    "unspoilable coffee.package",
+                ],
             },
         ],
         "optional_addons": [
@@ -5612,11 +5635,13 @@ KNOWN_CATALOG = [
                 "file_name": "Unspoilable_Fizz_drink.rar",
                 "label": "Unspoilable_Fizz_drink (탄산음료 추가팩 · 선택)",
                 "download_url": "https://chii.modthesims.info/getfile.php?file=2013696",
+                "member_files": ["Unspoilable_Fizz_drink.package"],
             },
             {
                 "file_name": "Unspoilable_bar_drinks_DLCs_update.rar",
                 "label": "Unspoilable_bar_drinks_DLCs_update (DLC 바 음료 확장판 · 선택)",
                 "download_url": "https://chii.modthesims.info/getfile.php?file=1961069",
+                "member_files": ["Unspoilable bar drinks DLCs update.package"],
             },
         ],
         "links": [
@@ -6031,6 +6056,7 @@ KNOWN_CATALOG = [
                 "file_name": "SimMattically_RefreshedMainMenu3_BASE.zip",
                 "label": "Refreshed Main Menu 3 BASE 본체 (필수 · 2개 파일)",
                 "description": "SimMattically_RefreshedMainMenu3_BASE.package + DefaultBackground.package",
+                "match_tokens": ["simmattically_refreshedmainmenu3_base.package"],
             },
         ],
         "optional_addons": [
@@ -6041,10 +6067,12 @@ KNOWN_CATALOG = [
             {
                 "file_name": "SimMattically_OriginalGameBackgroundsPack.zip",
                 "label": "Original Game Backgrounds Pack (오리지널 게임 배경 4종 · 선택)",
+                "member_prefixes": ["simmattically_originalgamebackgrounds_"],
             },
             {
                 "file_name": "SimMattically_LegacyBackgroundsPack.zip",
                 "label": "Legacy Backgrounds Pack (레거시 배경 37종 · 선택)",
+                "member_prefixes": ["simmattically_legacybackgrounds_"],
             },
         ],
         "links": [
@@ -8798,6 +8826,7 @@ def check_known_catalog(
             "candidate_links": links,
             "matched_catalog": item["name"],
             "creator": item.get("creator", ""),
+            "hide_creator": bool(item.get("hide_creator", False)),
             "mod_title": item.get("mod_title", item["name"]),
             "override_mod_title": bool(item.get("override_mod_title", False)),
             "version": resolved_ver,
@@ -8811,6 +8840,7 @@ def check_known_catalog(
             "option_presets": list(item.get("option_presets") or []),
             "optional_addons": list(item.get("optional_addons") or []),
             "preferred_archive_name": item.get("preferred_archive_name", ""),
+            "only_include_names": list(item.get("only_include_names") or []),
             "post_install_overlays": list(item.get("post_install_overlays") or []),
             "release_notes": resolved_notes,
             "query": raw_name,
@@ -8826,6 +8856,11 @@ def check_known_catalog(
             )
             if not kw_matched:
                 continue
+            if kw_lower == "objectives.package":
+                raw_tail = name_lower.rsplit("›", 1)[-1].strip()
+                leaf_low = Path(raw_tail.replace("\\", "/")).name.strip()
+                if leaf_low not in ("objectives.package", "objectives"):
+                    continue
             if item_name == "파이 메뉴 정렬 모드":
                 leaf_low = Path(name_lower.replace("\\", "/")).name.strip()
                 is_exact_sorter_file = bool(
