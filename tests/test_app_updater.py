@@ -318,3 +318,165 @@ def test_main_api_delegates_to_bridge_without_touching_frontend(tmp_path: Path) 
     info = api.get_app_info()
     assert info["name"] == "심즈4 모드 자동 업데이터"
     assert info["version"].startswith("v")
+
+
+def test_zip_release_with_inner_exe_sha256_passes_and_selects_matching_exe(tmp_path: Path) -> None:
+    """ZIP으로 배포되면서 release_hash.txt / 매니페스트에는 내부 .exe의 SHA-256만 기재된 경우 정상 검증·선택되는지 확인."""
+    old_exe_bytes = b"MZ_OLD_V018_BINARY"
+    new_exe_bytes = b"MZ_NEW_V019_BINARY_PAYLOAD"
+    expected_exe_sha256 = hashlib.sha256(new_exe_bytes).hexdigest()
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        # 실수로 구버전 .exe가 함께 포함되어 있어도 해시/버전이 일치하는 v0.1.9.exe를 정확히 선택해야 함
+        zf.writestr("Sims4ModUpdater_v0.1.8.exe", old_exe_bytes)
+        zf.writestr("Sims4ModUpdater_v0.1.9.exe", new_exe_bytes)
+        zf.writestr(
+            "release_hash.txt",
+            f"파일명: Sims4ModUpdater_v0.1.9.exe\nSHA-256: {expected_exe_sha256}\n",
+        )
+    zip_bytes = buf.getvalue()
+    assert hashlib.sha256(zip_bytes).hexdigest() != expected_exe_sha256
+
+    updater = AppUpdater(current_version="0.1.8", temp_root_dir=tmp_path)
+    info = updater.evaluate_manifest(
+        {
+            "version": "v0.1.9",
+            "download_url": "https://github.com/Byeoldomi/Sims-4-Mod-Auto-Updater/releases/download/v0.1.9/Sims.4.Mod.Auto.Updater.zip",
+            "file_size": len(zip_bytes),
+            "sha256": expected_exe_sha256,
+        }
+    )
+
+    with patch(
+        "src.app_updater.safe_https_get",
+        return_value=_FakeStreamResponse(zip_bytes),
+    ):
+        result = updater.download_and_verify_update(update_info=info)
+
+    assert result["ok"] is True
+    assert result["verified"] is True
+    assert result["is_zip"] is True
+    assert result["verified_target"] == "executable"
+    assert result["sha256"] == expected_exe_sha256
+    replacement_exe = Path(result["replacement_exe"])
+    assert replacement_exe.name == "Sims4ModUpdater_v0.1.9.exe"
+    assert replacement_exe.read_bytes() == new_exe_bytes
+
+
+def test_zip_release_with_tampered_inner_exe_blocks_and_cleans_staging(tmp_path: Path) -> None:
+    """ZIP 자체 해시와 내부 .exe 해시가 모두 기대값과 다를 경우 즉시 차단되고 격리 폴더가 삭제되는지 확인."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("Sims4ModUpdater_v0.1.9.exe", b"MZ_TAMPERED_INNER_EXE")
+    zip_bytes = buf.getvalue()
+
+    updater = AppUpdater(current_version="0.1.8", temp_root_dir=tmp_path)
+    info = updater.evaluate_manifest(
+        {
+            "version": "0.1.9",
+            "download_url": "https://github.com/Byeoldomi/Sims-4-Mod-Auto-Updater/releases/download/v0.1.9/Sims.4.Mod.Auto.Updater.zip",
+            "file_size": len(zip_bytes),
+            "sha256": "f" * 64,
+        }
+    )
+
+    with patch(
+        "src.app_updater.safe_https_get",
+        return_value=_FakeStreamResponse(zip_bytes),
+    ):
+        with pytest.raises(AppUpdateIntegrityError):
+            updater.download_and_verify_update(update_info=info)
+
+    assert list(tmp_path.glob("update_*")) == []
+
+
+def test_github_releases_fallback_zip_asset_with_exe_release_hash_end_to_end(tmp_path: Path) -> None:
+    """GitHub Releases에 Sims.4.Mod.Auto.Updater.zip + release_hash.txt(.exe 해시) 조합으로 게시된 경우 전체 업데이트 흐름 검증."""
+    new_exe_bytes = b"MZ_GITHUB_RELEASE_V019_EXE"
+    exe_sha256 = hashlib.sha256(new_exe_bytes).hexdigest()
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("Sims4ModUpdater_v0.1.9.exe", new_exe_bytes)
+    zip_bytes = buf.getvalue()
+    zip_sha256 = hashlib.sha256(zip_bytes).hexdigest()
+
+    release_hash_txt = (
+        "파일명: Sims4ModUpdater_v0.1.9.exe\n"
+        "파일 크기: 18.92 MB\n"
+        f"SHA-256: {exe_sha256}\n\n"
+        "# sha256sum / PowerShell 검증 호환 형식\n"
+        f"{exe_sha256} *Sims4ModUpdater_v0.1.9.exe\n"
+    )
+
+    github_release_json = {
+        "tag_name": "v0.1.9",
+        "body": "v0.1.9 업데이트 배포",
+        "published_at": "2026-12-21T12:00:00Z",
+        "assets": [
+            {
+                "name": "Sims.4.Mod.Auto.Updater.zip",
+                "size": len(zip_bytes),
+                "digest": f"sha256:{zip_sha256}",
+                "browser_download_url": "https://github.com/Byeoldomi/Sims-4-Mod-Auto-Updater/releases/download/v0.1.9/Sims.4.Mod.Auto.Updater.zip",
+            },
+            {
+                "name": "release_hash.txt",
+                "size": len(release_hash_txt.encode("utf-8")),
+                "browser_download_url": "https://github.com/Byeoldomi/Sims-4-Mod-Auto-Updater/releases/download/v0.1.9/release_hash.txt",
+            },
+        ],
+    }
+
+    class _FakeJsonResp:
+        def __init__(self, status_code: int, data: Any = None, text: str = "") -> None:
+            self.status_code = status_code
+            self._data = data
+            self.text = text
+            self.headers: Dict[str, str] = {}
+
+        def json(self) -> Any:
+            return self._data
+
+    def _fake_https_get(url: str, **kwargs: Any) -> Any:
+        if url.endswith("/update_manifest.json"):
+            return _FakeJsonResp(404)
+        if url.endswith("/releases/latest"):
+            return _FakeJsonResp(200, data=github_release_json)
+        if url.endswith("/release_hash.txt"):
+            return _FakeJsonResp(200, text=release_hash_txt)
+        if url.endswith("/Sims.4.Mod.Auto.Updater.zip"):
+            return _FakeStreamResponse(zip_bytes)
+        raise AssertionError(f"Unexpected URL: {url}")
+
+    fake_current_exe = tmp_path / "Sims4ModUpdater_v0.1.8.exe"
+    fake_current_exe.write_bytes(b"MZ_CURRENT_V018")
+
+    bridge = AppUpdateBridgeAPI(
+        current_version="0.1.8",
+        temp_root_dir=tmp_path / "staging_root",
+        target_executable=fake_current_exe,
+        auto_exit_on_swap=False,
+    )
+
+    with (
+        patch("src.app_updater.safe_https_get", side_effect=_fake_https_get),
+        patch("src.app_updater.launch_windows_swap_helper") as mock_launch,
+    ):
+        check_res = bridge.check_app_update()
+        assert check_res["ok"] is True
+        assert check_res["has_update"] is True
+        assert check_res["archive_sha256"] == zip_sha256
+        assert check_res["exe_sha256"] == exe_sha256
+        assert check_res["target_exe_name"] == "Sims4ModUpdater_v0.1.9.exe"
+
+        apply_res = bridge.apply_app_update()
+
+    assert apply_res["ok"] is True
+    assert apply_res["verified_target"] == "archive+executable"
+    assert apply_res["sha256"] == exe_sha256
+    assert Path(apply_res["replacement_exe"]).name == "Sims4ModUpdater_v0.1.9.exe"
+    mock_launch.assert_called_once()
+    script_text = Path(apply_res["helper_script"]).read_text(encoding="utf-8-sig")
+    assert "Sims4ModUpdater_v0.1.9.exe" in script_text
