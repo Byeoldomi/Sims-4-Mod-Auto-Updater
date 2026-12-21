@@ -68,6 +68,20 @@ DOWNLOAD_CHUNK_SIZE = 64 * 1024  # 64 KiB 청크 단위 스트리밍 다운로�
 EXTRACT_CHUNK_SIZE = 64 * 1024   # 64 KiB 청크 단위 안전 압축 해제
 SHA256_HEX_RE = re.compile(r"^[0-9a-fA-F]{64}$")
 SHA256_EXTRACT_RE = re.compile(r"\b([0-9a-fA-F]{64})\b")
+SHA256SUM_LINE_RE = re.compile(
+    r"^\s*[`'\"\s]*([0-9a-fA-F]{64})[`'\"\s]+\*?([^\r\n`'\"<>|?*]+\.(?:exe|zip))[`'\"\s]*$",
+    re.IGNORECASE,
+)
+HASH_FILENAME_LABEL_RE = re.compile(
+    r"^\s*(?:[-*]\s*)?(?:파일명|file\s*name|filename|file)\s*:\s*[`'\"]?([^\r\n`'\"]+\.(?:exe|zip))[`'\"]?\s*$",
+    re.IGNORECASE,
+)
+HASH_VALUE_LABEL_RE = re.compile(
+    r"^\s*(?:[-*]\s*)?(?:sha-?256|checksum|해시)\s*:\s*[`'\"]?([0-9a-fA-F]{64})[`'\"]?\s*$",
+    re.IGNORECASE,
+)
+INLINE_FILE_NAME_RE = re.compile(r"([A-Za-z0-9._-]+\.(?:exe|zip))", re.IGNORECASE)
+EXE_VERSION_EXTRACT_RE = re.compile(r"(?:^|[_.\-\s])[vV]?(\d+\.\d+(?:\.\d+)*)")
 
 ProgressCallback = Callable[[Dict[str, Any]], None]
 
@@ -396,18 +410,138 @@ def _ps_single_quote(value: str) -> str:
     return "'" + str(value).replace("'", "''") + "'"
 
 
+def _extract_version_from_filename(file_name: str) -> Optional[Version]:
+    """파일명(예: Sims4ModUpdater_v0.1.9.exe)에서 시맨틱 버전 객체를 추출합니다."""
+    stem = Path(str(file_name or "")).stem
+    matches = EXE_VERSION_EXTRACT_RE.findall(stem)
+    for raw_ver in reversed(matches):
+        try:
+            return Version(raw_ver)
+        except InvalidVersion:
+            continue
+    return None
+
+
+def _parse_hash_text_metadata(text: str) -> Dict[str, Any]:
+    """release_hash.txt, checksum.txt 또는 GitHub 릴리스 본문에서 파일명별 SHA-256 해시 매핑을 추출합니다."""
+    by_filename: Dict[str, Tuple[str, str]] = {}
+    exe_hashes: List[Tuple[str, str]] = []
+    zip_hashes: List[Tuple[str, str]] = []
+    raw_hashes: List[str] = []
+
+    def _record_file_hash(raw_fname: str, raw_hash: str) -> None:
+        clean_fn = _sanitize_download_filename(raw_fname, fallback="")
+        h_low = str(raw_hash or "").strip().lower()
+        if not clean_fn or not SHA256_HEX_RE.match(h_low):
+            return
+        fn_low = clean_fn.lower()
+        if fn_low not in by_filename:
+            by_filename[fn_low] = (clean_fn, h_low)
+            if fn_low.endswith(".exe"):
+                exe_hashes.append((clean_fn, h_low))
+            elif fn_low.endswith(".zip"):
+                zip_hashes.append((clean_fn, h_low))
+
+    pending_filename = ""
+    for raw_line in str(text or "").splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+
+        m_sum = SHA256SUM_LINE_RE.match(line)
+        if m_sum:
+            _record_file_hash(m_sum.group(2), m_sum.group(1))
+            pending_filename = ""
+        else:
+            m_fn = HASH_FILENAME_LABEL_RE.match(line)
+            if m_fn:
+                pending_filename = m_fn.group(1).strip()
+            else:
+                m_val = HASH_VALUE_LABEL_RE.match(line)
+                if m_val and pending_filename:
+                    _record_file_hash(pending_filename, m_val.group(1))
+                    pending_filename = ""
+                else:
+                    inline_hashes = SHA256_EXTRACT_RE.findall(line)
+                    inline_files = INLINE_FILE_NAME_RE.findall(line)
+                    if len(inline_hashes) == 1 and len(inline_files) == 1:
+                        _record_file_hash(inline_files[0], inline_hashes[0])
+                        pending_filename = ""
+
+        for h_match in SHA256_EXTRACT_RE.findall(line):
+            h_low = h_match.lower()
+            if h_low not in raw_hashes:
+                raw_hashes.append(h_low)
+
+    return {
+        "by_filename": by_filename,
+        "exe_hashes": exe_hashes,
+        "zip_hashes": zip_hashes,
+        "raw_hashes": raw_hashes,
+    }
+
+
+def _merge_hash_metadata(primary: Dict[str, Any], secondary: Dict[str, Any]) -> Dict[str, Any]:
+    """우선순위가 높은 해시 메타데이터(release_hash.txt 등)에 보조 메타데이터(릴리스 본문 등)를 병합합니다."""
+    by_filename: Dict[str, Tuple[str, str]] = dict(primary.get("by_filename") or {})
+    exe_hashes: List[Tuple[str, str]] = list(primary.get("exe_hashes") or [])
+    zip_hashes: List[Tuple[str, str]] = list(primary.get("zip_hashes") or [])
+    raw_hashes: List[str] = list(primary.get("raw_hashes") or [])
+
+    for fn_low, pair in (secondary.get("by_filename") or {}).items():
+        if fn_low not in by_filename:
+            by_filename[fn_low] = pair
+            if fn_low.endswith(".exe"):
+                exe_hashes.append(pair)
+            elif fn_low.endswith(".zip"):
+                zip_hashes.append(pair)
+
+    for h_low in secondary.get("raw_hashes") or []:
+        if h_low not in raw_hashes:
+            raw_hashes.append(h_low)
+
+    return {
+        "by_filename": by_filename,
+        "exe_hashes": exe_hashes,
+        "zip_hashes": zip_hashes,
+        "raw_hashes": raw_hashes,
+    }
+
+
+def _extract_github_asset_digest_sha256(asset: Optional[Dict[str, Any]]) -> str:
+    """GitHub Releases API 에셋 객체의 digest 필드('sha256:<64hex>')에서 SHA-256 해시를 추출합니다."""
+    if not isinstance(asset, dict):
+        return ""
+    raw_digest = str(asset.get("digest") or "").strip().lower()
+    if raw_digest.startswith("sha256:"):
+        candidate = raw_digest.split(":", 1)[1].strip()
+        if SHA256_HEX_RE.match(candidate):
+            return candidate
+    return ""
+
+
 def resolve_replacement_executable(
     downloaded_path: Path,
     extracted_files: List[str],
+    *,
+    expected_version: str = "",
+    expected_sha256: str = "",
+    expected_file_name: str = "",
 ) -> Path:
     """다운로드된 파일(.exe) 또는 ZIP 압축 해제 결과에서 교체할 실행 파일(.exe)을 선택합니다."""
-    if downloaded_path.suffix.lower() == ".exe" and downloaded_path.is_file():
+    if (
+        downloaded_path.suffix.lower() == ".exe"
+        and downloaded_path.is_file()
+        and not downloaded_path.is_symlink()
+    ):
         return downloaded_path.resolve()
 
     exe_candidates = [
         Path(p).resolve()
         for p in extracted_files
-        if Path(p).suffix.lower() == ".exe" and Path(p).is_file()
+        if Path(p).suffix.lower() == ".exe"
+        and Path(p).is_file()
+        and not Path(p).is_symlink()
     ]
     if not exe_candidates:
         raise AppUpdateError(
@@ -415,10 +549,37 @@ def resolve_replacement_executable(
             status_code=UpdateStatusCode.MANIFEST_INVALID,
         )
 
-    exe_candidates.sort(
-        key=lambda p: (1 if p.name.lower().startswith("sims4modupdater") else 0, len(p.parts)),
-        reverse=True,
-    )
+    expected_hash_clean = str(expected_sha256 or "").strip().lower()
+    if SHA256_HEX_RE.match(expected_hash_clean):
+        for candidate in exe_candidates:
+            if hmac.compare_digest(compute_file_sha256(candidate), expected_hash_clean):
+                return candidate
+
+    expected_ver_obj: Optional[Version] = None
+    if str(expected_version or "").strip():
+        try:
+            expected_ver_obj = parse_semantic_version(expected_version)
+        except ValueError:
+            expected_ver_obj = None
+
+    clean_expected_fn = _sanitize_download_filename(expected_file_name, fallback="")
+    expected_fn_low = clean_expected_fn.lower() if clean_expected_fn.lower().endswith(".exe") else ""
+
+    def _candidate_sort_key(cand: Path) -> Tuple[int, int, int, Version, int]:
+        name_low = cand.name.lower()
+        cand_ver = _extract_version_from_filename(cand.name)
+        exact_name_match = 1 if (expected_fn_low and name_low == expected_fn_low) else 0
+        exact_ver_match = (
+            1
+            if (expected_ver_obj is not None and cand_ver is not None and cand_ver == expected_ver_obj)
+            else 0
+        )
+        prefix_match = 1 if name_low.startswith("sims4modupdater") else 0
+        effective_ver = cand_ver if cand_ver is not None else Version("0")
+        shallow_depth = -len(cand.parts)
+        return (exact_name_match, exact_ver_match, prefix_match, effective_ver, shallow_depth)
+
+    exe_candidates.sort(key=_candidate_sort_key, reverse=True)
     return exe_candidates[0]
 
 
@@ -742,36 +903,132 @@ class AppUpdater:
         body = str(release.get("body") or "").strip()
         assets = release.get("assets") if isinstance(release.get("assets"), list) else []
 
-        target_asset: Optional[Dict[str, Any]] = None
-        hash_asset: Optional[Dict[str, Any]] = None
+        expected_ver_obj: Optional[Version] = None
+        if tag_name:
+            try:
+                expected_ver_obj = parse_semantic_version(tag_name)
+            except ValueError:
+                expected_ver_obj = None
+
+        exe_assets: List[Dict[str, Any]] = []
+        zip_assets: List[Dict[str, Any]] = []
+        hash_assets: List[Tuple[int, Dict[str, Any]]] = []
 
         for asset in assets:
             if not isinstance(asset, dict):
                 continue
             name_low = str(asset.get("name") or "").strip().lower()
-            if name_low.endswith((".exe", ".zip")) and target_asset is None:
-                target_asset = asset
-            elif name_low in ("release_hash.txt", "checksum.txt") or name_low.endswith(".sha256"):
-                hash_asset = asset
+            if name_low.endswith(".exe"):
+                exe_assets.append(asset)
+            elif name_low.endswith(".zip"):
+                zip_assets.append(asset)
+            elif name_low == "release_hash.txt":
+                hash_assets.append((0, asset))
+            elif name_low == "checksum.txt":
+                hash_assets.append((1, asset))
+            elif name_low.endswith(".sha256") or name_low in ("sha256sums.txt", "sha256sum.txt"):
+                hash_assets.append((2, asset))
+
+        hash_assets.sort(key=lambda item: item[0])
+        body_hash_meta = _parse_hash_text_metadata(body)
+        asset_hash_meta: Dict[str, Any] = {
+            "by_filename": {},
+            "exe_hashes": [],
+            "zip_hashes": [],
+            "raw_hashes": [],
+        }
+
+        for _, hash_asset in hash_assets:
+            hash_url = str(hash_asset.get("browser_download_url") or "").strip()
+            if not hash_url:
+                continue
+            try:
+                hash_resp = self._safe_http_get_with_status(hash_url, timeout=(10.0, 15.0))
+                if hash_resp.status_code == 200 and str(hash_resp.text or "").strip():
+                    asset_hash_meta = _merge_hash_metadata(
+                        asset_hash_meta,
+                        _parse_hash_text_metadata(hash_resp.text),
+                    )
+                    break
+            except Exception:
+                continue
+
+        merged_hash_meta = _merge_hash_metadata(asset_hash_meta, body_hash_meta)
+        by_filename: Dict[str, Tuple[str, str]] = merged_hash_meta["by_filename"]
+        exe_hashes: List[Tuple[str, str]] = merged_hash_meta["exe_hashes"]
+        zip_hashes: List[Tuple[str, str]] = merged_hash_meta["zip_hashes"]
+        raw_hashes: List[str] = merged_hash_meta["raw_hashes"]
+
+        def _score_release_asset(asset: Dict[str, Any]) -> Tuple[int, int, int, Version]:
+            a_name = str(asset.get("name") or "").strip()
+            a_low = a_name.lower()
+            a_ver = _extract_version_from_filename(a_name)
+            in_hash_map = 1 if a_low in by_filename else 0
+            ver_matched = (
+                1
+                if (expected_ver_obj is not None and a_ver is not None and a_ver == expected_ver_obj)
+                else 0
+            )
+            brand_matched = (
+                1
+                if ("sims4modupdater" in a_low or "sims.4.mod.auto.updater" in a_low)
+                else 0
+            )
+            return (in_hash_map, ver_matched, brand_matched, a_ver or Version("0"))
+
+        target_asset: Optional[Dict[str, Any]] = None
+        if exe_assets:
+            target_asset = sorted(exe_assets, key=_score_release_asset, reverse=True)[0]
+        elif zip_assets:
+            target_asset = sorted(zip_assets, key=_score_release_asset, reverse=True)[0]
 
         download_url = str(target_asset.get("browser_download_url") or "") if target_asset else ""
         file_size = _safe_int(target_asset.get("size"), 0) if target_asset else 0
         file_name = str(target_asset.get("name") or "") if target_asset else ""
+        file_name_low = file_name.strip().lower()
+        asset_digest_sha256 = _extract_github_asset_digest_sha256(target_asset)
 
         sha256_value = ""
-        body_match = SHA256_EXTRACT_RE.search(body)
-        if body_match:
-            sha256_value = body_match.group(1).lower()
-        if not sha256_value and hash_asset and hash_asset.get("browser_download_url"):
-            hash_url = str(hash_asset["browser_download_url"])
-            try:
-                hash_resp = self._safe_http_get_with_status(hash_url, timeout=(10.0, 15.0))
-                if hash_resp.status_code == 200:
-                    m = SHA256_EXTRACT_RE.search(hash_resp.text)
-                    if m:
-                        sha256_value = m.group(1).lower()
-            except Exception:
-                pass
+        archive_sha256 = ""
+        exe_sha256 = ""
+        target_exe_name = ""
+
+        if file_name_low.endswith(".zip"):
+            if file_name_low in by_filename:
+                archive_sha256 = by_filename[file_name_low][1]
+            elif zip_hashes:
+                archive_sha256 = zip_hashes[0][1]
+
+            if exe_hashes:
+                best_exe_pair = exe_hashes[0]
+                if expected_ver_obj is not None:
+                    for cand_fn, cand_hash in exe_hashes:
+                        if _extract_version_from_filename(cand_fn) == expected_ver_obj:
+                            best_exe_pair = (cand_fn, cand_hash)
+                            break
+                target_exe_name, exe_sha256 = best_exe_pair
+
+            if not archive_sha256 and asset_digest_sha256:
+                archive_sha256 = asset_digest_sha256
+                if not exe_sha256 and asset_hash_meta["raw_hashes"]:
+                    first_asset_hash = asset_hash_meta["raw_hashes"][0]
+                    if first_asset_hash != asset_digest_sha256:
+                        exe_sha256 = first_asset_hash
+                elif not exe_sha256 and body_hash_meta["raw_hashes"]:
+                    first_body_hash = body_hash_meta["raw_hashes"][0]
+                    if first_body_hash != asset_digest_sha256:
+                        exe_sha256 = first_body_hash
+
+            sha256_value = exe_sha256 or archive_sha256 or (raw_hashes[0] if raw_hashes else "")
+        else:
+            if file_name_low and file_name_low in by_filename:
+                target_exe_name, exe_sha256 = by_filename[file_name_low]
+            elif exe_hashes:
+                target_exe_name, exe_sha256 = exe_hashes[0]
+
+            sha256_value = exe_sha256 or (raw_hashes[0] if raw_hashes else "") or asset_digest_sha256
+            if sha256_value and not exe_sha256:
+                exe_sha256 = sha256_value
 
         return {
             "version": tag_name,
@@ -781,6 +1038,9 @@ class AppUpdater:
             "required_update_size": file_size,
             "release_notes": body,
             "sha256": sha256_value,
+            "archive_sha256": archive_sha256,
+            "exe_sha256": exe_sha256,
+            "target_exe_name": target_exe_name,
             "mandatory": "[필수]" in body or "[mandatory]" in body.lower(),
             "published_at": str(release.get("published_at") or ""),
         }
@@ -852,12 +1112,37 @@ class AppUpdater:
             or ""
         ).strip()
 
+        archive_sha256_value = str(
+            manifest.get("archive_sha256")
+            or manifest.get("zip_sha256")
+            or ""
+        ).strip().lower()
+
+        exe_sha256_value = str(
+            manifest.get("exe_sha256")
+            or manifest.get("executable_sha256")
+            or manifest.get("target_exe_sha256")
+            or ""
+        ).strip().lower()
+
         sha256_value = str(
             manifest.get("sha256")
             or manifest.get("checksum_sha256")
             or manifest.get("hash")
+            or exe_sha256_value
+            or archive_sha256_value
             or ""
         ).strip().lower()
+
+        target_exe_name = _sanitize_download_filename(
+            str(
+                manifest.get("target_exe_name")
+                or manifest.get("executable_name")
+                or manifest.get("exe_name")
+                or ""
+            ),
+            fallback="",
+        )
 
         file_name = _sanitize_download_filename(
             str(manifest.get("file_name") or ""),
@@ -888,6 +1173,9 @@ class AppUpdater:
             "download_url": download_url,
             "file_name": file_name,
             "sha256": sha256_value,
+            "archive_sha256": archive_sha256_value,
+            "exe_sha256": exe_sha256_value,
+            "target_exe_name": target_exe_name,
             "published_at": str(manifest.get("published_at") or ""),
         }
         self._last_check_result = result
@@ -944,7 +1232,14 @@ class AppUpdater:
         validate_https_url(download_url)
 
         expected_sha256 = str(info.get("sha256") or "").strip().lower()
-        if not SHA256_HEX_RE.match(expected_sha256):
+        expected_archive_sha256 = str(info.get("archive_sha256") or "").strip().lower()
+        expected_exe_sha256 = str(info.get("exe_sha256") or "").strip().lower()
+        target_exe_name = str(info.get("target_exe_name") or "").strip()
+
+        provided_hashes = [
+            h for h in (expected_sha256, expected_archive_sha256, expected_exe_sha256) if h
+        ]
+        if not provided_hashes or any(not SHA256_HEX_RE.match(h) for h in provided_hashes):
             log_security_warning(
                 f"[AppUpdater] 다운로드 시작 전 SHA-256 해시 누락/형식 오류로 차단: {download_url}"
             )
@@ -1069,24 +1364,55 @@ class AppUpdater:
 
             os.replace(part_path, final_path)
 
-            # 2단계: SHA-256 해시값으로 파일 위변조 여부 검증
-            _emit(
-                {
-                    "stage": "verifying",
-                    "percent": 90,
-                    "downloadedBytes": downloaded_bytes,
-                    "totalBytes": total_bytes or downloaded_bytes,
-                    "version": latest_version,
-                    "message": "SHA-256 해시값으로 파일 무결성을 검증하고 있습니다...",
-                }
-            )
-            verified_sha256 = verify_file_sha256(final_path, expected_sha256)
-
-            # 3단계: ZIP 파일인 경우 Zip Slip 방어 로직으로 격리 압축 해제
             extracted_dir: Optional[Path] = None
             extracted_files: List[str] = []
+            replacement_exe: Optional[Path] = None
+            verified_sha256 = ""
+            verified_target = ""
             is_zip = final_path.suffix.lower() == ".zip" or zipfile.is_zipfile(final_path)
-            if is_zip:
+
+            if not is_zip:
+                # 단일 실행 파일(.exe) 직접 다운로드 시 파일 자체의 SHA-256 무결성 검증
+                _emit(
+                    {
+                        "stage": "verifying",
+                        "percent": 90,
+                        "downloadedBytes": downloaded_bytes,
+                        "totalBytes": total_bytes or downloaded_bytes,
+                        "version": latest_version,
+                        "message": "SHA-256 해시값으로 실행 파일 무결성을 검증하고 있습니다...",
+                    }
+                )
+                target_exe_hash = expected_exe_sha256 or expected_sha256 or expected_archive_sha256
+                verified_sha256 = verify_file_sha256(final_path, target_exe_hash)
+                replacement_exe = resolve_replacement_executable(final_path, [])
+                verified_target = "executable"
+            else:
+                # ZIP 패키지 배포 시:
+                # 1) archive_sha256이 명시되어 있으면 ZIP 자체 해시를 필수 검증하고,
+                #    단일 sha256만 주어진 경우 ZIP 자체 해시와 일치하는지 먼저 확인합니다.
+                archive_verified = False
+                verified_archive_hash = ""
+                _emit(
+                    {
+                        "stage": "verifying",
+                        "percent": 88,
+                        "downloadedBytes": downloaded_bytes,
+                        "totalBytes": total_bytes or downloaded_bytes,
+                        "version": latest_version,
+                        "message": "다운로드된 패키지 무결성을 확인하고 있습니다...",
+                    }
+                )
+                if expected_archive_sha256:
+                    verified_archive_hash = verify_file_sha256(final_path, expected_archive_sha256)
+                    archive_verified = True
+                elif expected_sha256:
+                    actual_zip_sha256 = compute_file_sha256(final_path)
+                    if hmac.compare_digest(actual_zip_sha256, expected_sha256):
+                        verified_archive_hash = actual_zip_sha256
+                        archive_verified = True
+
+                # 2) Zip Slip / Zip Bomb / 심볼릭 링크 방어 로직으로 격리 폴더에 안전 압축 해제
                 _emit(
                     {
                         "stage": "extracting",
@@ -1114,6 +1440,48 @@ class AppUpdater:
                 )
                 extracted_files = [str(p) for p in extracted_paths]
 
+                # 3) 교체 대상 .exe 식별 및 실행 파일 SHA-256 검증
+                #    (release_hash.txt 등에 .exe 해시가 기록된 ZIP 배포 방식 완벽 호환)
+                required_exe_hash = expected_exe_sha256 or (
+                    "" if archive_verified else expected_sha256
+                )
+                replacement_exe = resolve_replacement_executable(
+                    final_path,
+                    extracted_files,
+                    expected_version=latest_version,
+                    expected_sha256=required_exe_hash,
+                    expected_file_name=target_exe_name,
+                )
+
+                exe_verified = False
+                verified_exe_hash = ""
+                if required_exe_hash:
+                    _emit(
+                        {
+                            "stage": "verifying",
+                            "percent": 98,
+                            "downloadedBytes": downloaded_bytes,
+                            "totalBytes": total_bytes or downloaded_bytes,
+                            "version": latest_version,
+                            "message": "추출된 실행 파일(.exe)의 SHA-256 무결성을 검증하고 있습니다...",
+                        }
+                    )
+                    verified_exe_hash = verify_file_sha256(replacement_exe, required_exe_hash)
+                    exe_verified = True
+
+                if not archive_verified and not exe_verified:
+                    raise AppUpdateIntegrityError(
+                        "다운로드된 ZIP 패키지 및 내부 실행 파일(.exe)의 SHA-256 해시 검증에 실패했습니다."
+                    )
+
+                verified_sha256 = verified_exe_hash or verified_archive_hash
+                if archive_verified and exe_verified:
+                    verified_target = "archive+executable"
+                elif exe_verified:
+                    verified_target = "executable"
+                else:
+                    verified_target = "archive"
+
             _emit(
                 {
                     "stage": "ready",
@@ -1136,10 +1504,12 @@ class AppUpdater:
                 "downloaded_path": str(final_path),
                 "extracted_dir": str(extracted_dir) if extracted_dir else "",
                 "extracted_files": extracted_files,
+                "replacement_exe": str(replacement_exe) if replacement_exe else "",
                 "is_zip": is_zip,
                 "file_size": downloaded_bytes,
                 "file_size_formatted": format_file_size(downloaded_bytes),
                 "sha256": verified_sha256,
+                "verified_target": verified_target,
                 "verified": True,
                 "message": f"새 버전({latest_version}) 다운로드 및 무결성 검증이 완료되었습니다.",
             }
@@ -1297,10 +1667,16 @@ class AppUpdateBridgeAPI:
                 )
                 return result
 
-            new_exe = resolve_replacement_executable(
-                Path(result["downloaded_path"]),
-                result.get("extracted_files") or [],
-            )
+            verified_replacement = str(result.get("replacement_exe") or "").strip()
+            if verified_replacement and Path(verified_replacement).is_file():
+                new_exe = Path(verified_replacement).resolve()
+            else:
+                new_exe = resolve_replacement_executable(
+                    Path(result["downloaded_path"]),
+                    result.get("extracted_files") or [],
+                    expected_version=str(result.get("version") or ""),
+                    expected_sha256=str(result.get("sha256") or ""),
+                )
             staging_dir = Path(result["staging_dir"])
 
             self._emit_progress(
