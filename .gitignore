@@ -11,4 +11,8 @@ dist_tmp/
 *.spec
 *.log
 scan_cache.json
+scan_cache.db
+scan_cache.db-wal
+scan_cache.db-shm
+scan_cache.db-journal
 .agents/

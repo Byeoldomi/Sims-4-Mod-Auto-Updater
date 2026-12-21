@@ -28,6 +28,10 @@ if str(BASE_DIR) not in sys.path:
 if str(BUNDLE_DIR) not in sys.path:
     sys.path.insert(0, str(BUNDLE_DIR))
 
+from src.app_updater import (
+    APP_VERSION,
+    AppUpdateBridgeAPI,
+)
 from src.backup import BackupManager
 from src.config import ConfigManager, detect_sims4_mods_folder
 from src.finder import (
@@ -36,9 +40,12 @@ from src.finder import (
     extract_mod_file_metadata,
     extract_version_from_filename,
 )
+from src.scan_cache_db import ScanCacheDB
 from src.scanner import ModScanner
 from src.updater import ModUpdater
 from src.utils import (
+    NetworkSecurityError,
+    ZipSlipSecurityError,
     _get_shared_strict_ssl_context,
     get_cached_file_sha256,
     is_allowed_download_url,
@@ -158,6 +165,10 @@ class Sims4ModUpdaterAPI:
         self._last_progress_emit = 0.0
         self._scan_seq = 0
         self._mod_cache: Dict[str, Dict[str, Any]] = {}
+        self.app_update_api = AppUpdateBridgeAPI(
+            current_version=APP_VERSION,
+            manifest_url=str(self.config_manager.config.get("app_update_manifest_url") or "").strip() or None,
+        )
         threading.Thread(
             target=self._warmup_ssl_context,
             name="ssl-warmup",
@@ -175,6 +186,7 @@ class Sims4ModUpdaterAPI:
     def set_window(self, window: Any) -> None:
         """pywebview 윈도우 인스턴스를 주입합니다."""
         self._window = window
+        self.app_update_api.set_window(window)
 
     # ------------------------------------------------------------------
     # 내부 헬퍼 메서드
@@ -243,7 +255,13 @@ class Sims4ModUpdaterAPI:
         return mods_folder, ""
 
     def _resolve_scan_cache_path(self) -> Path:
+        return (self.base_dir / "scan_cache.db").resolve()
+
+    def _resolve_legacy_scan_cache_json_path(self) -> Path:
         return (self.base_dir / "scan_cache.json").resolve()
+
+    def _get_scan_cache_db(self) -> ScanCacheDB:
+        return ScanCacheDB(self._resolve_scan_cache_path())
 
     @classmethod
     def _json_safe(cls, obj: Any) -> Any:
@@ -259,11 +277,15 @@ class Sims4ModUpdaterAPI:
         return str(obj)
 
     def _clear_daily_scan_cache(self) -> None:
-        """자정 경과 등으로 만료된 일일 스캔 캐시 파일을 삭제(초기화)합니다."""
-        cache_path = self._resolve_scan_cache_path()
+        """자정 경과 등으로 만료된 일일 스캔 캐시 DB(및 레거시 JSON)를 삭제(초기화)합니다."""
         try:
-            if cache_path.exists():
-                cache_path.unlink()
+            self._get_scan_cache_db().clear()
+        except Exception:
+            pass
+        legacy_path = self._resolve_legacy_scan_cache_json_path()
+        try:
+            if legacy_path.exists():
+                legacy_path.unlink()
         except Exception:
             pass
 
@@ -368,8 +390,7 @@ class Sims4ModUpdaterAPI:
         mod_cache: Dict[str, Dict[str, Any]],
         scan_subfolder: str = "",
     ) -> None:
-        """당일(자정 전까지) 재사용할 모드 스캔 결과를 디스크(scan_cache.json)에 저장합니다."""
-        cache_path = self._resolve_scan_cache_path()
+        """당일(자정 전까지) 재사용할 모드 스캔 결과를 SQLite(scan_cache.db)에 저장합니다."""
         now = datetime.datetime.now()
         local_fp = self._compute_local_mods_fingerprint(mods_folder, scan_subfolder=scan_subfolder)
         payload = {
@@ -386,80 +407,122 @@ class Sims4ModUpdaterAPI:
             "summary": self._json_safe(summary),
             "mod_cache": self._json_safe(mod_cache),
         }
-        tmp_path = cache_path.with_suffix(".json.tmp")
         try:
-            cache_path.parent.mkdir(parents=True, exist_ok=True)
-            with open(tmp_path, "w", encoding="utf-8") as f:
-                json.dump(payload, f, ensure_ascii=False, indent=2)
-            os.replace(tmp_path, cache_path)
+            self._get_scan_cache_db().save(payload)
         except Exception:
-            try:
-                if tmp_path.exists():
-                    tmp_path.unlink()
-            except Exception:
-                pass
+            pass
 
-    def _load_daily_scan_cache(
-        self, mods_folder: Path, scan_subfolder: str = ""
-    ) -> Optional[Dict[str, Any]]:
-        """당일 스캔 캐시를 불러옵니다. 자정이 지나 날짜가 바뀌었으면 캐시를 초기화하고 None을 반환합니다."""
-        cache_path = self._resolve_scan_cache_path()
-        if not cache_path.exists():
-            return None
+    def _validate_scan_cache_meta(
+        self,
+        meta: Dict[str, Any],
+        mods_folder: Path,
+        scan_subfolder: str = "",
+    ) -> Tuple[bool, bool]:
+        """스캔 캐시 메타데이터 유효성을 검사합니다.
 
-        try:
-            with open(cache_path, "r", encoding="utf-8") as f:
-                data = json.load(f)
-        except Exception:
-            self._clear_daily_scan_cache()
-            return None
+        반환값: (유효 여부, 캐시 파일 삭제 필요 여부)
+        """
+        if not isinstance(meta, dict):
+            return False, True
 
-        if not isinstance(data, dict):
-            self._clear_daily_scan_cache()
-            return None
+        if meta.get("schema_version") != self.SCAN_CACHE_SCHEMA_VERSION:
+            return False, True
 
-        if data.get("schema_version") != self.SCAN_CACHE_SCHEMA_VERSION:
-            self._clear_daily_scan_cache()
-            return None
+        if meta.get("rpo_channel") != self.config_manager.rpo_channel:
+            return False, True
 
-        if data.get("rpo_channel") != self.config_manager.rpo_channel:
-            self._clear_daily_scan_cache()
-            return None
+        if meta.get("ww_channel", "free") != self.config_manager.ww_channel:
+            return False, True
 
-        if data.get("ww_channel", "free") != self.config_manager.ww_channel:
-            self._clear_daily_scan_cache()
-            return None
+        if meta.get("pep_channel", "free") != self.config_manager.pep_channel:
+            return False, True
 
-        if data.get("pep_channel", "free") != self.config_manager.pep_channel:
-            self._clear_daily_scan_cache()
-            return None
-
-        if str(data.get("scan_subfolder") or "") != str(scan_subfolder or ""):
-            return None
+        if str(meta.get("scan_subfolder") or "") != str(scan_subfolder or ""):
+            return False, False
 
         today_str = datetime.date.today().isoformat()
-        if data.get("scan_date") != today_str:
+        if meta.get("scan_date") != today_str:
             # 자정이 지나 날짜가 변경되었으므로 캐시 초기화
-            self._clear_daily_scan_cache()
-            return None
+            return False, True
 
-        cached_folder_raw = str(data.get("mods_folder") or "").strip()
+        cached_folder_raw = str(meta.get("mods_folder") or "").strip()
         if not cached_folder_raw:
-            return None
+            return False, False
         try:
             if Path(cached_folder_raw).resolve() != mods_folder.resolve():
-                return None
+                return False, False
         except Exception:
-            return None
+            return False, False
 
-        cached_fp = str(data.get("local_fingerprint") or "").strip()
+        cached_fp = str(meta.get("local_fingerprint") or "").strip()
         if cached_fp:
             current_fp = self._compute_local_mods_fingerprint(
                 mods_folder, scan_subfolder=scan_subfolder
             )
             if current_fp and current_fp != cached_fp:
+                return False, True
+
+        return True, False
+
+    def _load_daily_scan_cache(
+        self, mods_folder: Path, scan_subfolder: str = ""
+    ) -> Optional[Dict[str, Any]]:
+        """당일 스캔 캐시를 SQLite(scan_cache.db)에서 불러옵니다.
+
+        기존 레거시 scan_cache.json만 존재하는 경우 유효성 검증 후 SQLite로 자동 이관합니다.
+        자정이 지나 날짜가 바뀌었거나 스키마·지문이 달라졌으면 캐시를 초기화하고 None을 반환합니다.
+        """
+        db = self._get_scan_cache_db()
+        legacy_json_path = self._resolve_legacy_scan_cache_json_path()
+        migrated_from_legacy = False
+
+        if db.db_path.exists():
+            try:
+                meta = db.load_meta()
+            except Exception:
                 self._clear_daily_scan_cache()
                 return None
+
+            if meta is None:
+                self._clear_daily_scan_cache()
+                return None
+
+            is_valid, should_clear = self._validate_scan_cache_meta(
+                meta, mods_folder, scan_subfolder=scan_subfolder
+            )
+            if not is_valid:
+                if should_clear:
+                    self._clear_daily_scan_cache()
+                return None
+
+            try:
+                data = db.load_all()
+            except Exception:
+                self._clear_daily_scan_cache()
+                return None
+            if not isinstance(data, dict):
+                self._clear_daily_scan_cache()
+                return None
+        elif legacy_json_path.exists():
+            try:
+                with open(legacy_json_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+            except Exception:
+                self._clear_daily_scan_cache()
+                return None
+
+            is_valid, should_clear = self._validate_scan_cache_meta(
+                data, mods_folder, scan_subfolder=scan_subfolder
+            )
+            if not is_valid:
+                if should_clear:
+                    self._clear_daily_scan_cache()
+                return None
+            migrated_from_legacy = True
+        else:
+            return None
+
+        today_str = datetime.date.today().isoformat()
 
         mods_list = data.get("mods")
         mod_cache = data.get("mod_cache")
@@ -551,6 +614,27 @@ class Sims4ModUpdaterAPI:
 
         with self._cache_lock:
             self._mod_cache = filtered_mod_cache
+
+        if migrated_from_legacy:
+            try:
+                db.save(
+                    {
+                        "schema_version": self.SCAN_CACHE_SCHEMA_VERSION,
+                        "scan_date": today_str,
+                        "scanned_at": str(data.get("scanned_at") or today_str),
+                        "mods_folder": str(mods_folder.resolve()),
+                        "scan_subfolder": str(scan_subfolder or ""),
+                        "local_fingerprint": str(data.get("local_fingerprint") or ""),
+                        "rpo_channel": self.config_manager.rpo_channel,
+                        "ww_channel": self.config_manager.ww_channel,
+                        "pep_channel": self.config_manager.pep_channel,
+                        "mods": self._json_safe(filtered_mods),
+                        "summary": self._json_safe(summary),
+                        "mod_cache": self._json_safe(filtered_mod_cache),
+                    }
+                )
+            except Exception:
+                pass
 
         return {
             "scan_date": today_str,
@@ -2819,7 +2903,7 @@ class Sims4ModUpdaterAPI:
                 launch_res = self.launch_sims4()
                 launched = bool(launch_res.get("ok"))
 
-            # 갱신된 캐시 기준으로 즉시 목록/요약 생성 및 오늘자 일일 캐시(scan_cache.json) 저장
+            # 갱신된 캐시 기준으로 즉시 목록/요약 생성 및 오늘자 일일 캐시(scan_cache.db) 저장
             with self._cache_lock:
                 mods_list = [b["entry"] for b in self._mod_cache.values()]
                 cache_snapshot = dict(self._mod_cache)
@@ -3054,6 +3138,21 @@ class Sims4ModUpdaterAPI:
                 continue
 
         return {"ok": False, "error": "심즈4 설치 경로(EA Games / Steam)를 찾을 수 없습니다."}
+
+    # ------------------------------------------------------------------
+    # 프로그램 자체 자동 업데이트 API (독립 모듈 AppUpdateBridgeAPI 위임)
+    # ------------------------------------------------------------------
+    def get_app_info(self) -> Dict[str, Any]:
+        """설정 > 프로그램 정보 탭에 표시할 앱 기초 정보를 반환합니다."""
+        return self.app_update_api.get_app_info()
+
+    def check_app_update(self) -> Dict[str, Any]:
+        """현재 앱 버전과 원격 매니페스트 버전을 시맨틱 버저닝으로 비교해 업데이트 정보를 반환합니다."""
+        return self.app_update_api.check_app_update()
+
+    def apply_app_update(self) -> Dict[str, Any]:
+        """새 버전 격리 다운로드, SHA-256 검증, Zip Slip 방어 및 Windows .ps1 교체 헬퍼 실행을 위임합니다."""
+        return self.app_update_api.apply_app_update()
 
 
 def resolve_app_icon() -> Optional[Path]:
