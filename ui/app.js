@@ -52,6 +52,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const scrollDownBtn = document.getElementById('btn-scroll-down');
   const backupBtn = document.getElementById('btn-backup');
   const refreshBtn = document.getElementById('btn-refresh');
+  const settingsBtn = document.getElementById('btn-settings');
+  const settingsUpdateDot = document.getElementById('settings-update-dot');
+  const appVersionBadgeEl = document.querySelector('.app-version');
   const modFolderPath = document.getElementById('mod-folder-path');
   const pathScopeBadge = document.getElementById('path-scope-badge');
   const selectSubfolderBtn = document.getElementById('btn-select-subfolder');
@@ -88,6 +91,33 @@ document.addEventListener('DOMContentLoaded', () => {
   const optionModalCancelBtn = document.getElementById('btn-option-modal-cancel');
   const optionModalConfirmBtn = document.getElementById('btn-option-modal-confirm');
 
+  // 설정 모달 (프로그램 정보 / 업데이트 탭) 요소
+  const settingsModal = document.getElementById('settings-modal');
+  const settingsModalCloseBtn = document.getElementById('btn-settings-modal-close');
+  const settingsModalDoneBtn = document.getElementById('btn-settings-modal-done');
+  const settingsTabBtns = Array.from(document.querySelectorAll('[data-settings-tab]'));
+  const settingsTabUpdateDot = document.getElementById('settings-tab-update-dot');
+  const settingsPanelInfo = document.getElementById('settings-panel-info');
+  const settingsPanelUpdate = document.getElementById('settings-panel-update');
+  const infoHeroNameEl = document.getElementById('info-hero-name');
+  const infoVersionBadgeEl = document.getElementById('info-version-badge');
+  const infoAppNameEl = document.getElementById('info-app-name');
+  const infoAppVersionEl = document.getElementById('info-app-version');
+  const infoAppPlatformEl = document.getElementById('info-app-platform');
+  const infoAppDescEl = document.getElementById('info-app-desc');
+  const infoAppChannelEl = document.getElementById('info-app-channel');
+  const updateCurrentVersionEl = document.getElementById('update-current-version');
+  const checkAppUpdateBtn = document.getElementById('btn-check-app-update');
+  const appUpdateStatusCard = document.getElementById('app-update-status-card');
+  const appUpdateStatusBadge = document.getElementById('app-update-status-badge');
+  const appUpdateStatusText = document.getElementById('app-update-status-text');
+  const appUpdateSubtext = document.getElementById('app-update-subtext');
+  const appUpdateActionWrap = document.getElementById('app-update-action-wrap');
+  const applyAppUpdateBtn = document.getElementById('btn-apply-app-update');
+  const appUpdateProgressWrap = document.getElementById('app-update-progress-wrap');
+  const appUpdateProgressBar = document.getElementById('app-update-progress-bar');
+  const appUpdateProgressText = document.getElementById('app-update-progress-text');
+
   let currentMods = [];
   let currentFilter = 'all'; // 'all' | 'update' | 'error' | 'latest'
   let searchQuery = '';
@@ -108,10 +138,21 @@ document.addEventListener('DOMContentLoaded', () => {
   let quoteIndex = 0;
   let completeQuoteIdx = 0;
 
-  // 전체 창에서 불필요한 드래그/스크롤 이벤트 방지 (모드 목록 및 옵션 모달 내부만 세로 스크롤 허용)
+  // 전체 창에서 불필요한 드래그/스크롤 이벤트 방지 (모드 목록 및 모달 내부만 세로 스크롤 허용)
   window.addEventListener(
     'wheel',
     (event) => {
+      if (settingsModal && !settingsModal.classList.contains('is-hidden')) {
+        const inSettingsPanel = Boolean(
+          event.target &&
+          typeof event.target.closest === 'function' &&
+          event.target.closest('.settings-panel')
+        );
+        if (!inSettingsPanel) {
+          event.preventDefault();
+        }
+        return;
+      }
       if (optionSelectModal && !optionSelectModal.classList.contains('is-hidden')) {
         if (!optionModalList || !optionModalList.contains(event.target)) {
           event.preventDefault();
@@ -1832,6 +1873,411 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // ========================================================================
+  // 설정 모달 (프로그램 정보 / 프로그램 자동 업데이트 프론트엔드 컨트롤러)
+  // ========================================================================
+  const normalizeAppVersionLabel = (rawVersion) => {
+    const cleaned = String(rawVersion || '').trim();
+    if (!cleaned) return 'v0.1.8';
+    return /^v/i.test(cleaned) ? `v${cleaned.slice(1)}` : `v${cleaned}`;
+  };
+
+  const detectedHeaderVersion = normalizeAppVersionLabel(
+    appVersionBadgeEl ? appVersionBadgeEl.textContent : 'v0.1.8'
+  );
+
+  let appMetaState = {
+    name: '심즈4 모드 자동 업데이터',
+    version: detectedHeaderVersion,
+    platform: 'Windows 데스크톱 앱',
+    description: '심즈 4 모드 버전 조회 · 백업 · 자동 업데이트',
+    channel: 'GitHub Releases 공식 배포',
+  };
+
+  let appUpdateState = {
+    status: 'idle', // 'idle' | 'checking' | 'available' | 'latest' | 'updating' | 'error'
+    currentVersion: appMetaState.version,
+    latestVersion: '',
+    subtext: '',
+    progress: 0,
+    progressText: '',
+  };
+
+  let activeSettingsTab = 'info';
+
+  const renderAppInfo = (partialInfo = {}) => {
+    appMetaState = {
+      ...appMetaState,
+      ...partialInfo,
+      version: normalizeAppVersionLabel(partialInfo.version || appMetaState.version),
+    };
+    appUpdateState.currentVersion = appMetaState.version;
+
+    if (infoHeroNameEl) infoHeroNameEl.textContent = appMetaState.name;
+    if (infoVersionBadgeEl) infoVersionBadgeEl.textContent = appMetaState.version;
+    if (infoAppNameEl) infoAppNameEl.textContent = appMetaState.name;
+    if (infoAppVersionEl) infoAppVersionEl.textContent = appMetaState.version;
+    if (infoAppPlatformEl) infoAppPlatformEl.textContent = appMetaState.platform;
+    if (infoAppDescEl) infoAppDescEl.textContent = appMetaState.description;
+    if (infoAppChannelEl) infoAppChannelEl.textContent = appMetaState.channel;
+    if (updateCurrentVersionEl) updateCurrentVersionEl.textContent = appMetaState.version;
+  };
+
+  const setAppUpdateState = (next = {}) => {
+    const status = next.status || 'idle';
+    const currentVersion = normalizeAppVersionLabel(
+      next.currentVersion || appMetaState.version
+    );
+    const latestVersion = next.latestVersion
+      ? normalizeAppVersionLabel(next.latestVersion)
+      : '';
+    const subtext = typeof next.subtext === 'string' ? next.subtext : '';
+    const progress = typeof next.progress === 'number' ? Math.max(0, Math.min(100, next.progress)) : 0;
+    const progressText = typeof next.progressText === 'string' ? next.progressText : '';
+
+    appUpdateState = {
+      status,
+      currentVersion,
+      latestVersion,
+      subtext,
+      progress,
+      progressText,
+    };
+
+    if (updateCurrentVersionEl) {
+      updateCurrentVersionEl.textContent = currentVersion;
+    }
+
+    const hasUpdate = status === 'available';
+    if (settingsUpdateDot) {
+      settingsUpdateDot.classList.toggle('is-hidden', !hasUpdate);
+    }
+    if (settingsTabUpdateDot) {
+      settingsTabUpdateDot.classList.toggle('is-hidden', !hasUpdate);
+    }
+
+    if (appUpdateStatusCard) {
+      appUpdateStatusCard.classList.remove(
+        'is-idle',
+        'is-checking',
+        'is-available',
+        'is-latest',
+        'is-error'
+      );
+      if (status === 'checking' || status === 'updating') {
+        appUpdateStatusCard.classList.add('is-checking');
+      } else if (status === 'available') {
+        appUpdateStatusCard.classList.add('is-available');
+      } else if (status === 'latest') {
+        appUpdateStatusCard.classList.add('is-latest');
+      } else if (status === 'error') {
+        appUpdateStatusCard.classList.add('is-error');
+      } else {
+        appUpdateStatusCard.classList.add('is-idle');
+      }
+    }
+
+    const badgeLabels = {
+      idle: '대기 중',
+      checking: '확인 중',
+      available: '업데이트 가능',
+      updating: '업데이트 진행 중',
+      error: '확인 실패',
+    };
+    if (appUpdateStatusBadge) {
+      const badgeLabel = badgeLabels[status] || '';
+      appUpdateStatusBadge.textContent = badgeLabel;
+      appUpdateStatusBadge.classList.toggle('is-hidden', !badgeLabel);
+    }
+
+    if (appUpdateStatusText) {
+      if (status === 'checking') {
+        appUpdateStatusText.textContent = '최신 버전을 확인하고 있습니다...';
+      } else if (status === 'available') {
+        const displayVersion = latestVersion || currentVersion;
+        appUpdateStatusText.textContent = `새로운 업데이트가 감지되었습니다! 버전 ${displayVersion}`;
+      } else if (status === 'latest') {
+        appUpdateStatusText.textContent = '이미 최신 버전입니다!';
+      } else if (status === 'updating') {
+        const displayVersion = latestVersion || currentVersion;
+        appUpdateStatusText.textContent = `새 버전 (${displayVersion})으로 업데이트를 진행하고 있습니다...`;
+      } else if (status === 'error') {
+        appUpdateStatusText.textContent =
+          next.message || '업데이트 확인 중 오류가 발생했습니다.';
+      } else {
+        appUpdateStatusText.textContent =
+          '업데이트 확인 버튼을 눌러 최신 버전을 확인해 주세요.';
+      }
+    }
+
+    if (appUpdateSubtext) {
+      appUpdateSubtext.textContent = subtext;
+      appUpdateSubtext.classList.toggle('is-hidden', !subtext);
+    }
+
+    if (appUpdateActionWrap) {
+      appUpdateActionWrap.classList.toggle('is-hidden', status !== 'available');
+    }
+
+    if (applyAppUpdateBtn) {
+      applyAppUpdateBtn.disabled = status !== 'available';
+    }
+
+    if (checkAppUpdateBtn) {
+      const isCheckingOrUpdating = status === 'checking' || status === 'updating';
+      checkAppUpdateBtn.disabled = isCheckingOrUpdating;
+      checkAppUpdateBtn.textContent =
+        status === 'checking' ? '확인 중...' : '업데이트 확인';
+    }
+
+    if (appUpdateProgressWrap) {
+      const showProgress = status === 'updating';
+      appUpdateProgressWrap.classList.toggle('is-hidden', !showProgress);
+      if (showProgress) {
+        if (appUpdateProgressBar) {
+          appUpdateProgressBar.style.width = `${progress}%`;
+        }
+        const track = appUpdateProgressWrap.querySelector('.update-progress-track');
+        if (track) {
+          track.setAttribute('aria-valuenow', String(Math.round(progress)));
+        }
+        if (appUpdateProgressText) {
+          appUpdateProgressText.textContent =
+            progressText || `업데이트 진행 중... (${Math.round(progress)}%)`;
+        }
+      }
+    }
+  };
+
+  const switchSettingsTab = (tabName = 'info') => {
+    activeSettingsTab = tabName === 'update' ? 'update' : 'info';
+    settingsTabBtns.forEach((btn) => {
+      const isSelected = btn.dataset.settingsTab === activeSettingsTab;
+      btn.classList.toggle('is-active', isSelected);
+      btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+    });
+    if (settingsPanelInfo) {
+      settingsPanelInfo.classList.toggle('is-hidden', activeSettingsTab !== 'info');
+    }
+    if (settingsPanelUpdate) {
+      settingsPanelUpdate.classList.toggle('is-hidden', activeSettingsTab !== 'update');
+    }
+  };
+
+  const syncAppInfoFromBackend = async () => {
+    if (!hasPywebview() || typeof window.pywebview.api.get_app_info !== 'function') {
+      return;
+    }
+    try {
+      const info = await window.pywebview.api.get_app_info();
+      if (info && typeof info === 'object') {
+        renderAppInfo({
+          name: info.name || appMetaState.name,
+          version: info.version || appMetaState.version,
+          platform: info.platform || appMetaState.platform,
+          description: info.description || appMetaState.description,
+          channel: info.channel || appMetaState.channel,
+        });
+      }
+    } catch (_err) {
+      // 백엔드 앱 정보 API가 아직 없을 경우 기본 정보 유지
+    }
+  };
+
+  const openSettingsModal = (initialTab = 'info') => {
+    if (!settingsModal) return;
+    renderAppInfo();
+    switchSettingsTab(initialTab);
+    settingsModal.classList.remove('is-hidden');
+    syncAppInfoFromBackend();
+  };
+
+  const closeSettingsModal = () => {
+    if (!settingsModal) return;
+    if (appUpdateState.status === 'updating') return;
+    settingsModal.classList.add('is-hidden');
+  };
+
+  const checkForAppUpdate = async () => {
+    if (appUpdateState.status === 'checking' || appUpdateState.status === 'updating') {
+      return;
+    }
+
+    setAppUpdateState({
+      status: 'checking',
+      currentVersion: appMetaState.version,
+    });
+
+    if (hasPywebview() && typeof window.pywebview.api.check_app_update === 'function') {
+      try {
+        const res = await window.pywebview.api.check_app_update();
+        if (res?.ok === false) {
+          setAppUpdateState({
+            status: 'error',
+            currentVersion: res?.current_version || appMetaState.version,
+            message: res?.message || '업데이트 확인 중 오류가 발생했습니다.',
+            subtext: res?.error || '',
+          });
+          return;
+        }
+        const currentVer = res?.current_version || appMetaState.version;
+        const latestVer = res?.latest_version || currentVer;
+        const hasUpdate = Boolean(res?.has_update || res?.update_available);
+        if (hasUpdate) {
+          const detailLines = [];
+          const metaParts = [];
+          if (res?.file_size_formatted && res?.file_size > 0) {
+            metaParts.push(`파일 크기: ${res.file_size_formatted}`);
+          }
+          if (res?.mandatory || res?.is_mandatory) {
+            const reqSize = res?.required_update_size_formatted && res?.required_update_size > 0
+              ? ` (${res.required_update_size_formatted})`
+              : '';
+            metaParts.push(`필수 업데이트${reqSize}`);
+          } else if (res?.required_update_size_formatted && res?.required_update_size > 0 && res?.required_update_size !== res?.file_size) {
+            metaParts.push(`필수 업데이트 크기: ${res.required_update_size_formatted}`);
+          }
+          if (metaParts.length > 0) {
+            detailLines.push(metaParts.join(' · '));
+          }
+          if (res?.release_notes) {
+            detailLines.push(String(res.release_notes).trim());
+          }
+          setAppUpdateState({
+            status: 'available',
+            currentVersion: currentVer,
+            latestVersion: latestVer,
+            subtext: detailLines.join('\n'),
+          });
+        } else {
+          setAppUpdateState({
+            status: 'latest',
+            currentVersion: currentVer,
+            latestVersion: latestVer,
+            subtext: res?.message || '',
+          });
+        }
+      } catch (err) {
+        setAppUpdateState({
+          status: 'error',
+          currentVersion: appMetaState.version,
+          message: '업데이트 확인 중 오류가 발생했습니다.',
+          subtext: String(err || ''),
+        });
+      }
+      return;
+    }
+
+    // 백엔드 자동 업데이트 API 연동 전 프론트엔드 단독 동작 처리
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    setAppUpdateState({
+      status: 'latest',
+      currentVersion: appMetaState.version,
+      latestVersion: appMetaState.version,
+      subtext: '현재 프론트엔드 화면이 준비되었으며, 백엔드 업데이트 확인 기능이 연동되면 원격 최신 버전을 조회합니다.',
+    });
+  };
+
+  const applyAppUpdate = async () => {
+    if (appUpdateState.status !== 'available') return;
+
+    if (hasPywebview() && typeof window.pywebview.api.apply_app_update === 'function') {
+      setAppUpdateState({
+        status: 'updating',
+        currentVersion: appUpdateState.currentVersion,
+        latestVersion: appUpdateState.latestVersion,
+        progress: 15,
+        progressText: '최신 버전 파일을 다운로드하고 있습니다...',
+      });
+      try {
+        const res = await window.pywebview.api.apply_app_update();
+        if (res?.ok === false) {
+          setAppUpdateState({
+            status: 'error',
+            currentVersion: appUpdateState.currentVersion,
+            latestVersion: appUpdateState.latestVersion,
+            message: res?.message || '업데이트 적용 중 오류가 발생했습니다.',
+            subtext: res?.error || '',
+          });
+          return;
+        }
+        setAppUpdateState({
+          status: 'updating',
+          currentVersion: appUpdateState.currentVersion,
+          latestVersion: appUpdateState.latestVersion,
+          progress: 100,
+          progressText: res?.message || '다운로드 및 SHA-256 무결성 검증이 완료되었습니다.',
+        });
+        setLog(res?.message || '새 버전 다운로드 및 무결성 검증이 완료되었습니다.');
+      } catch (err) {
+        setAppUpdateState({
+          status: 'error',
+          currentVersion: appUpdateState.currentVersion,
+          latestVersion: appUpdateState.latestVersion,
+          message: '업데이트 적용 중 오류가 발생했습니다.',
+          subtext: String(err || ''),
+        });
+      }
+      return;
+    }
+
+    const notice = '자동 업데이트 백엔드 기능이 연결되면 이 버튼으로 최신 버전을 다운로드 및 설치합니다.';
+    setAppUpdateState({
+      ...appUpdateState,
+      subtext: notice,
+    });
+    setLog(notice);
+  };
+
+  if (settingsBtn) {
+    settingsBtn.addEventListener('click', () => {
+      openSettingsModal('info');
+    });
+  }
+
+  if (settingsModalCloseBtn) {
+    settingsModalCloseBtn.addEventListener('click', closeSettingsModal);
+  }
+
+  if (settingsModalDoneBtn) {
+    settingsModalDoneBtn.addEventListener('click', closeSettingsModal);
+  }
+
+  if (settingsModal) {
+    settingsModal.addEventListener('click', (event) => {
+      if (event.target === settingsModal) {
+        closeSettingsModal();
+      }
+    });
+  }
+
+  settingsTabBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      switchSettingsTab(btn.dataset.settingsTab || 'info');
+    });
+  });
+
+  if (checkAppUpdateBtn) {
+    checkAppUpdateBtn.addEventListener('click', () => {
+      checkForAppUpdate();
+    });
+  }
+
+  if (applyAppUpdateBtn) {
+    applyAppUpdateBtn.addEventListener('click', () => {
+      applyAppUpdate();
+    });
+  }
+
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && settingsModal && !settingsModal.classList.contains('is-hidden')) {
+      closeSettingsModal();
+    }
+  });
+
+  renderAppInfo();
+  setAppUpdateState({ status: 'idle', currentVersion: appMetaState.version });
+
   // 초기 화면 렌더링 (하드코딩된 예시 데이터 없이 빈 로딩 상태로 시작 후 pywebview 준비 시 실제 로컬 폴더 반영)
   renderModList(currentMods);
 
@@ -1995,12 +2441,37 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
+  const onAppUpdateProgress = (payload) => {
+    if (!payload || typeof payload !== 'object') return;
+    if (payload.stage === 'error') {
+      setAppUpdateState({
+        status: 'error',
+        currentVersion: appUpdateState.currentVersion,
+        latestVersion: appUpdateState.latestVersion,
+        message: '업데이트 진행 중 오류가 발생했습니다.',
+        subtext: payload.message || '',
+      });
+      return;
+    }
+    const pct = typeof payload.percent === 'number' ? payload.percent : appUpdateState.progress;
+    const progressMsg = String(payload.message || '').trim();
+    setAppUpdateState({
+      status: 'updating',
+      currentVersion: appUpdateState.currentVersion,
+      latestVersion: payload.version || appUpdateState.latestVersion,
+      progress: pct,
+      progressText: progressMsg || `업데이트 진행 중... (${Math.round(pct)}%)`,
+    });
+  };
+
   window.Sims4UpdaterUI = {
     appContainer,
     modListContainer,
     modList,
     backupBtn,
     refreshBtn,
+    settingsBtn,
+    settingsModal,
     modFolderPath,
     pathScopeBadge,
     selectSubfolderBtn,
@@ -2021,5 +2492,13 @@ document.addEventListener('DOMContentLoaded', () => {
     setFilter,
     setLoading,
     onBackendProgress,
+    onAppUpdateProgress,
+    openSettingsModal,
+    closeSettingsModal,
+    switchSettingsTab,
+    renderAppInfo,
+    setAppUpdateState,
+    checkForAppUpdate,
+    applyAppUpdate,
   };
 });

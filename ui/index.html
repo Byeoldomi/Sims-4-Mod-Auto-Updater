@@ -35,6 +35,33 @@
             <span class="btn-icon" aria-hidden="true">🔄</span>
             <span class="btn-label">새로고침</span>
           </button>
+          <button
+            type="button"
+            id="btn-settings"
+            class="btn sim-btn btn-secondary btn-settings"
+            title="프로그램 정보 및 업데이트 설정"
+            aria-label="설정"
+            aria-haspopup="dialog"
+            aria-controls="settings-modal"
+          >
+            <svg
+              class="settings-gear-icon"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span class="btn-label">설정</span>
+            <span id="settings-update-dot" class="settings-update-dot is-hidden" aria-hidden="true"></span>
+          </button>
         </div>
       </div>
 
@@ -248,6 +275,143 @@
       <div class="option-modal-actions">
         <button type="button" id="btn-option-modal-cancel" class="sim-btn btn-modal-cancel">취소</button>
         <button type="button" id="btn-option-modal-confirm" class="sim-btn btn-modal-confirm">선택 완료 및 업데이트</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 설정 모달 (프로그램 정보 / 업데이트 탭) -->
+  <div
+    id="settings-modal"
+    class="option-modal-overlay settings-modal-overlay is-hidden"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="settings-modal-title"
+  >
+    <div class="option-modal-card settings-modal-card sim-card">
+      <div class="option-modal-header">
+        <div class="option-modal-title-wrap">
+          <h2 id="settings-modal-title" class="option-modal-title">설정</h2>
+        </div>
+        <button
+          type="button"
+          id="btn-settings-modal-close"
+          class="option-modal-close"
+          aria-label="설정 창 닫기"
+        >✕</button>
+      </div>
+
+      <!-- 설정 탭 네비게이션 -->
+      <div class="settings-tabs" role="tablist" aria-label="설정 메뉴">
+        <button
+          type="button"
+          id="settings-tab-info"
+          class="settings-tab-btn is-active"
+          role="tab"
+          aria-selected="true"
+          aria-controls="settings-panel-info"
+          data-settings-tab="info"
+        >
+          프로그램 정보
+        </button>
+        <button
+          type="button"
+          id="settings-tab-update"
+          class="settings-tab-btn"
+          role="tab"
+          aria-selected="false"
+          aria-controls="settings-panel-update"
+          data-settings-tab="update"
+        >
+          <span>업데이트</span>
+          <span id="settings-tab-update-dot" class="settings-tab-dot is-hidden" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <!-- 탭 1: 프로그램 정보 -->
+      <section
+        id="settings-panel-info"
+        class="settings-panel"
+        role="tabpanel"
+        aria-labelledby="settings-tab-info"
+      >
+        <div class="settings-hero-card">
+          <div class="plumbob-emblem settings-hero-emblem" aria-hidden="true">
+            <span class="plumbob-gem"></span>
+          </div>
+          <div class="settings-hero-text">
+            <div id="info-hero-name" class="settings-hero-name">심즈4 모드 자동 업데이터</div>
+            <div class="settings-hero-meta">
+              <span class="settings-hero-subtitle">Sims 4 Mod Auto Updater</span>
+              <span id="info-version-badge" class="version-badge">v0.1.8</span>
+            </div>
+          </div>
+        </div>
+
+        <dl class="settings-info-list">
+          <div class="settings-info-row">
+            <dt class="settings-info-label">프로그램 이름</dt>
+            <dd id="info-app-name" class="settings-info-value">심즈4 모드 자동 업데이터</dd>
+          </div>
+          <div class="settings-info-row">
+            <dt class="settings-info-label">현재 버전</dt>
+            <dd id="info-app-version" class="settings-info-value version-num">v0.1.8</dd>
+          </div>
+          <div class="settings-info-row">
+            <dt class="settings-info-label">실행 환경</dt>
+            <dd id="info-app-platform" class="settings-info-value">Windows 데스크톱 앱</dd>
+          </div>
+          <div class="settings-info-row">
+            <dt class="settings-info-label">주요 기능</dt>
+            <dd id="info-app-desc" class="settings-info-value">심즈 4 모드 버전 조회 · 백업 · 자동 업데이트</dd>
+          </div>
+          <div class="settings-info-row">
+            <dt class="settings-info-label">배포 채널</dt>
+            <dd id="info-app-channel" class="settings-info-value">GitHub Releases 공식 배포</dd>
+          </div>
+        </dl>
+      </section>
+
+      <!-- 탭 2: 프로그램 업데이트 -->
+      <section
+        id="settings-panel-update"
+        class="settings-panel is-hidden"
+        role="tabpanel"
+        aria-labelledby="settings-tab-update"
+      >
+        <div class="update-version-row">
+          <div class="update-version-meta">
+            <span class="update-version-label">현재 설치된 버전</span>
+            <strong id="update-current-version" class="update-version-value version-num">v0.1.8</strong>
+          </div>
+          <button type="button" id="btn-check-app-update" class="sim-btn btn-check-update">
+            업데이트 확인
+          </button>
+        </div>
+
+        <div id="app-update-status-card" class="update-status-box is-idle" aria-live="polite">
+          <div id="app-update-status-badge" class="update-status-badge">대기 중</div>
+          <p id="app-update-status-text" class="update-status-message">
+            업데이트 확인 버튼을 눌러 최신 버전을 확인해 주세요.
+          </p>
+          <p id="app-update-subtext" class="update-status-subtext is-hidden"></p>
+
+          <div id="app-update-action-wrap" class="update-action-wrap is-hidden">
+            <button type="button" id="btn-apply-app-update" class="sim-btn btn-primary btn-apply-app-update">
+              업데이트하기
+            </button>
+          </div>
+
+          <div id="app-update-progress-wrap" class="update-progress-wrap is-hidden">
+            <div class="update-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div id="app-update-progress-bar" class="update-progress-fill" style="width: 0%;"></div>
+            </div>
+            <span id="app-update-progress-text" class="update-progress-text">업데이트 준비 중...</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="option-modal-actions settings-modal-footer">
+        <button type="button" id="btn-settings-modal-done" class="sim-btn btn-modal-cancel">닫기</button>
       </div>
     </div>
   </div>

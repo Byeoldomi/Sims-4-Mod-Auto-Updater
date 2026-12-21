@@ -5676,7 +5676,7 @@ KNOWN_CATALOG = [
         "creator": "Nukaccino",
         "mod_title": "Unspoilable Drinks",
         "override_mod_title": True,
-        "version": "2021.05.08",
+        "version": "2021.05.07",
         "requires_option_modal": True,
         "option_modal_prompt": "기본 패키지(통합팩 또는 단독 버전)를 선택하고, 필요한 추가 애드온(탄산음료 / DLC 바 음료 확장)을 함께 선택해 설치해 주세요.",
         "option_presets": [
@@ -10226,9 +10226,10 @@ def _inspect_modthesims_page(
             ver_str = target_ver
 
         if not ver_str:
-            # 1순위: 매칭된 파일이 속한 #files 테이블 행(<tr>)의 실제 업로드 날짜
-            if best_row_date:
-                ver_str = best_row_date
+            # 1순위: #files 테이블 전체 첨부 파일 행(<tr>) 중 가장 최근 업로드 날짜 (다중 파일 모드에서 구버전 대표 파일 날짜 오인 방지)
+            latest_row_date = max((c[3] for c in candidates if c[3]), default="")
+            if latest_row_date or best_row_date:
+                ver_str = latest_row_date or best_row_date
             else:
                 # 2순위: 댓글/프로필/타 모드 추천 영역이 아닌 공식 게시물 메타데이터(Updated / Uploaded 라벨 바로 뒤)에서만 날짜 추출
                 meta_dates: List[str] = []
