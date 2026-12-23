@@ -1,8 +1,8 @@
-파일명: Sims4ModUpdater_v0.1.8.exe
-파일 크기: 18.93 MB (19,852,689 bytes)
-빌드(수정) 일시: 2026-12-21 22:00:25
-해시 생성 일시: 2026-12-21 22:00:27
-SHA-256: a7eae132d93966a8203ff98cb5a23aa3783d889308cb29b2c5a2d5b9b7e9d942
+파일명: Sims4ModUpdater_v0.1.8.1.exe
+파일 크기: 18.94 MB (19,856,979 bytes)
+빌드(수정) 일시: 2026-12-24 00:07:53
+해시 생성 일시: 2026-12-24 00:07:56
+SHA-256: c6b92e69ba1b9f6852f40b9b00664b2cb8f74668ec0480a86a93d4498d8566d3
 
 # sha256sum / PowerShell 검증 호환 형식
-a7eae132d93966a8203ff98cb5a23aa3783d889308cb29b2c5a2d5b9b7e9d942 *Sims4ModUpdater_v0.1.8.exe
+c6b92e69ba1b9f6852f40b9b00664b2cb8f74668ec0480a86a93d4498d8566d3 *Sims4ModUpdater_v0.1.8.1.exe

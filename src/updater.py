@@ -1350,24 +1350,72 @@ class ModUpdater:
                     and str(detected_fn).lower().endswith((".package", ".ts4script"))
                 )
                 remote_file_size = int(remote_info.get("remote_file_size") or 0)
+                remote_file_sizes: Dict[str, int] = {}
+                if isinstance(remote_info.get("remote_file_sizes"), dict):
+                    for r_k, r_v in remote_info["remote_file_sizes"].items():
+                        r_leaf = Path(str(r_k or "").replace("\\", "/")).name.strip().lower()
+                        try:
+                            r_sz_val = int(r_v or 0)
+                        except (TypeError, ValueError):
+                            r_sz_val = 0
+                        if r_leaf and r_leaf.endswith((".ts4script", ".package")) and r_sz_val > 0:
+                            remote_file_sizes[r_leaf] = r_sz_val
+                detected_leaf_low = Path(str(detected_fn or "").replace("\\", "/")).name.strip().lower()
+                if remote_file_size > 0 and detected_leaf_low.endswith((".ts4script", ".package")):
+                    remote_file_sizes.setdefault(detected_leaf_low, remote_file_size)
+
+                remote_sizes_by_nk: Dict[str, Optional[int]] = {}
+                for r_leaf, r_sz_val in remote_file_sizes.items():
+                    r_nk = normalize_mod_filename_key(r_leaf)
+                    if not r_nk:
+                        continue
+                    if r_nk in remote_sizes_by_nk:
+                        remote_sizes_by_nk[r_nk] = None
+                    else:
+                        remote_sizes_by_nk[r_nk] = r_sz_val
+
                 remote_sha256 = str(remote_info.get("remote_sha256") or "").strip().lower()
                 local_sha256 = ""
                 sha256_verified_latest = False
                 local_fsize = 0
-                if (
-                    remote_file_size > 0
-                    and str(detected_fn).lower().endswith((".ts4script", ".package"))
-                    and not is_multi_pkg_bundle
-                    and file_path
-                ):
+                if remote_file_sizes and (file_path or mod.get("unit_files")):
                     try:
-                        loc_p = Path(str(file_path))
-                        if loc_p.exists() and loc_p.is_file() and loc_p.name.lower() == str(detected_fn).lower():
-                            local_fsize = loc_p.stat().st_size
+                        cand_local_paths: List[Path] = []
+                        seen_cand_low: set[str] = set()
+                        raw_local_candidates = list(mod.get("unit_files") or [])
+                        if file_path:
+                            raw_local_candidates.insert(0, file_path)
+                        for raw_lp in raw_local_candidates:
+                            if not raw_lp:
+                                continue
+                            lp = Path(str(raw_lp))
+                            if not (lp.exists() and lp.is_file()):
+                                continue
+                            lp_key = str(lp.resolve()).lower()
+                            if lp_key in seen_cand_low:
+                                continue
+                            seen_cand_low.add(lp_key)
+                            cand_local_paths.append(lp)
+
+                        has_matched_size_diff = False
+                        for lp in cand_local_paths:
+                            lp_low = lp.name.lower()
+                            lp_sz = lp.stat().st_size
+                            if file_path and lp_low == detected_leaf_low and Path(str(file_path)).name.lower() == lp_low:
+                                local_fsize = lp_sz
+                            exp_rem_sz = remote_file_sizes.get(lp_low)
+                            if exp_rem_sz is None:
+                                lp_nk = normalize_mod_filename_key(lp_low)
+                                if lp_nk:
+                                    exp_rem_sz = remote_sizes_by_nk.get(lp_nk)
+                            if exp_rem_sz and exp_rem_sz > 0 and lp_sz != exp_rem_sz:
+                                has_matched_size_diff = True
+
+                        if has_matched_size_diff:
                             bin_norm = str(extracted_meta.get("binary_version") or "").strip().lstrip("vV").lower()
                             eff_cur_norm = bin_norm or str(current_ver or "").strip().lstrip("vV").lower()
                             ch_norm = str(chosen_ver or "").strip().lstrip("vV").lower()
-                            if local_fsize != remote_file_size and ch_norm and eff_cur_norm and ch_norm == eff_cur_norm:
+                            if ch_norm and eff_cur_norm and ch_norm == eff_cur_norm:
                                 m_hf_cur = re.match(r"^(.+?)\s*\(핫픽스(?:\s*\d+)?\)$", ch_norm)
                                 base_ch = m_hf_cur.group(1).strip() if m_hf_cur else ch_norm
                                 chosen_ver = f"v{base_ch} (핫픽스)"
@@ -1489,6 +1537,7 @@ class ModUpdater:
                     "only_include_names": catalog_only_include_names,
                     "all_remote_files": all_rem_files,
                     "remote_file_size": remote_file_size,
+                    "remote_file_sizes": remote_file_sizes,
                     "page_url": final_page_u,
                     "candidate_links": candidate_links,
                     "extracted_meta": extracted_meta,

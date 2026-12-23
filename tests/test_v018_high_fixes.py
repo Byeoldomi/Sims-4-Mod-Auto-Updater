@@ -836,6 +836,501 @@ class V018MediumSeverityFixesTests(unittest.TestCase):
             # 임시 .tmp 파일이 잔류하지 않아야 함
             self.assertEqual(list(root.glob("mods_manifest.json.*.tmp")), [])
 
+    def test_multi_file_bundle_byok_silent_and_cumulative_hotfix_size_detection(self):
+        """다중 파일 번들(BYOK 본체 + 무드렛 패키지)에서도 파일별 1:1 크기 매칭으로
+        무공지/누적 핫픽스 재업로드가 정상 감지되고, 선택 단독 설치 시 오판하지 않는지 검증."""
+        import hashlib
+        from src.finder import inspect_remote_mod_page
+        from src.scanner import ModScanner
+
+        # 1) inspect_remote_mod_page가 BYOK 페이지의 모든 파일별 Content-Length를 remote_file_sizes로 수집하는지 검증
+        html_byok = """
+        <html>
+          <head><title>S4m AI Chat BYOK</title></head>
+          <body>
+            <aside class="latest">
+              <a class="button primary" href="/files/Sims4_AIChat_BYOK_Addon.ts4script">Download Core</a>
+              <a href="/files/S4m_AI_Dialogue_Moodlets.package">Download Moodlets</a>
+            </aside>
+            <details class="version-group">
+              <summary>v2.8.1</summary>
+              <article class="release-row"><a href="/files/Sims4_AIChat_BYOK_Addon.ts4script">2.8.1 hotfix</a></article>
+              <article class="release-row"><a href="/files/Sims4_AIChat_BYOK_Addon.ts4script">2.8.1</a></article>
+            </details>
+          </body>
+        </html>
+        """
+
+        class _DummyResp:
+            def __init__(self, status_code=200, text="", headers=None):
+                self.status_code = status_code
+                self.text = text
+                self.content = text.encode("utf-8") if text else b""
+                self.headers = headers or {}
+
+            def close(self):
+                pass
+
+        def _fake_stream_get(target_url, **kwargs):
+            if target_url.endswith(".ts4script"):
+                return _DummyResp(200, headers={"Content-Length": "12345"})
+            if target_url.endswith(".package"):
+                return _DummyResp(200, headers={"Content-Length": "6789"})
+            return _DummyResp(200, headers={})
+
+        with patch("src.finder._cached_safe_https_get", return_value=_DummyResp(200, text=html_byok)), patch(
+            "src.finder.safe_https_get", side_effect=_fake_stream_get
+        ):
+            parsed = inspect_remote_mod_page(
+                "https://s4m-byok.prmptplus.chatgpt.site/",
+                target_mod_name="Sims 4 AI Chat BYOK Addon",
+            )
+        self.assertEqual(parsed["status"], "free_direct")
+        self.assertEqual(parsed["remote_file_size"], 12345)
+        self.assertEqual(
+            parsed["remote_file_sizes"],
+            {
+                "sims4_aichat_byok_addon.ts4script": 12345,
+                "s4m_ai_dialogue_moodlets.package": 6789,
+            },
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mods_dir = root / "Mods"
+            byok_dir = mods_dir / "AI Chat BYOK"
+            byok_dir.mkdir(parents=True)
+
+            ts4_file = byok_dir / "Sims4_AIChat_BYOK_Addon.ts4script"
+            pkg_file = byok_dir / "S4m_AI_Dialogue_Moodlets.package"
+            with zipfile.ZipFile(ts4_file, "w") as zf:
+                zf.writestr("manifest.json", '{"version": "2.8.1"}')
+            pkg_file.write_bytes(b"DBPF\x02\x00\x00\x00" + b"\x00" * 64)
+
+            ts4_sha = hashlib.sha256(ts4_file.read_bytes()).hexdigest()
+            pkg_sha = hashlib.sha256(pkg_file.read_bytes()).hexdigest()
+
+            updater = ModUpdater(mods_dir, root / "mods_manifest.json")
+            api = app_main.Sims4ModUpdaterAPI(root)
+
+            # 매니페스트에 이미 v2.8.1 (핫픽스) 설치 완료로 기록된 상태 시뮬레이션
+            for lf in (ts4_file, pkg_file):
+                lf_sha = ts4_sha if lf == ts4_file else pkg_sha
+                updater.pin_verified_url(
+                    {
+                        "name": "Sims 4 AI Chat BYOK Addon",
+                        "source_type": "generic_web",
+                        "install_folder": "AI Chat BYOK",
+                        "file_path": str(lf),
+                    },
+                    "https://s4m-byok.prmptplus.chatgpt.site/",
+                    "v2.8.1 (핫픽스)",
+                    local_file_name=lf.name,
+                    asset_name=lf.name,
+                    remote_sha256=lf_sha,
+                )
+
+            units = ModScanner(mods_dir).scan_updatable_mod_units()
+            self.assertEqual(len(units), 1)
+            m_map = api._build_manifest_version_map(updater)
+
+            # 2) 누적 무공지 핫픽스: 버전은 v2.8.1 (핫픽스) 그대로이나 본체 .ts4script 원격 크기와 해시가 변경됨 -> 업데이트 가능
+            remote_cumulative_hf = {
+                "status": "free_direct",
+                "title": "S4m AI Chat BYOK",
+                "version": "2.8.1 (핫픽스)",
+                "file_name": "Sims4_AIChat_BYOK_Addon.ts4script",
+                "download_url": "https://s4m-byok.prmptplus.chatgpt.site/files/Sims4_AIChat_BYOK_Addon.ts4script",
+                "all_files": [
+                    (
+                        "Sims4_AIChat_BYOK_Addon.ts4script",
+                        "https://s4m-byok.prmptplus.chatgpt.site/files/Sims4_AIChat_BYOK_Addon.ts4script",
+                    ),
+                    (
+                        "S4m_AI_Dialogue_Moodlets.package",
+                        "https://s4m-byok.prmptplus.chatgpt.site/files/S4m_AI_Dialogue_Moodlets.package",
+                    ),
+                ],
+                "page_url": "https://s4m-byok.prmptplus.chatgpt.site/",
+                "remote_file_size": ts4_file.stat().st_size + 512,
+                "remote_file_sizes": {
+                    "sims4_aichat_byok_addon.ts4script": ts4_file.stat().st_size + 512,
+                    "s4m_ai_dialogue_moodlets.package": pkg_file.stat().st_size,
+                },
+            }
+
+            def _probe_core_changed(dl_url, **kwargs):
+                if dl_url.endswith(".ts4script"):
+                    return {"status": "ok", "file_sha256": "e" * 64, "member_hashes": {}}
+                return {"status": "ok", "file_sha256": pkg_sha, "member_hashes": {}}
+
+            with patch("src.finder.inspect_remote_mod_page", return_value=remote_cumulative_hf), patch(
+                "main.probe_remote_mod_hashes", side_effect=_probe_core_changed
+            ), patch("src.updater.probe_remote_mod_hashes", side_effect=_probe_core_changed):
+                _, built_hf = api._build_mod_entry(
+                    0, units[0], updater, {}, check_remote=True, manifest_ver_map=m_map
+                )
+            self.assertEqual(built_hf["entry"]["statusType"], "update")
+            self.assertEqual(built_hf["entry"]["latestVersion"], "v2.8.1 (핫픽스)")
+
+            # 3) 보조 파일(무드렛 .package)만 무공지 핫픽스로 크기·해시가 바뀐 경우에도 감지되어야 함
+            remote_pkg_hf = dict(remote_cumulative_hf)
+            remote_pkg_hf["remote_file_size"] = ts4_file.stat().st_size
+            remote_pkg_hf["remote_file_sizes"] = {
+                "sims4_aichat_byok_addon.ts4script": ts4_file.stat().st_size,
+                "s4m_ai_dialogue_moodlets.package": pkg_file.stat().st_size + 256,
+            }
+
+            def _probe_pkg_changed(dl_url, **kwargs):
+                if dl_url.endswith(".ts4script"):
+                    return {"status": "ok", "file_sha256": ts4_sha, "member_hashes": {}}
+                return {"status": "ok", "file_sha256": "d" * 64, "member_hashes": {}}
+
+            with patch("src.finder.inspect_remote_mod_page", return_value=remote_pkg_hf), patch(
+                "main.probe_remote_mod_hashes", side_effect=_probe_pkg_changed
+            ), patch("src.updater.probe_remote_mod_hashes", side_effect=_probe_pkg_changed):
+                _, built_pkg_hf = api._build_mod_entry(
+                    0, units[0], updater, {}, check_remote=True, manifest_ver_map=m_map
+                )
+            self.assertEqual(built_pkg_hf["entry"]["statusType"], "update")
+
+            # 4) 무드렛 .package만 단독 설치된 상태에서 본체 remote_file_size만 다르더라도 무드렛 크기가 같으면 오판하지 않아야 함
+            solo_dir = root / "ModsSolo" / "AI Chat BYOK"
+            solo_dir.mkdir(parents=True)
+            solo_pkg = solo_dir / "S4m_AI_Dialogue_Moodlets.package"
+            solo_pkg.write_bytes(pkg_file.read_bytes())
+            updater_solo = ModUpdater(root / "ModsSolo", root / "mods_manifest_solo.json")
+            api_solo = app_main.Sims4ModUpdaterAPI(root)
+            updater_solo.pin_verified_url(
+                {
+                    "name": "Sims 4 AI Chat BYOK Addon",
+                    "source_type": "generic_web",
+                    "install_folder": "AI Chat BYOK",
+                    "file_path": str(solo_pkg),
+                },
+                "https://s4m-byok.prmptplus.chatgpt.site/",
+                "v2.8.1 (핫픽스)",
+                local_file_name=solo_pkg.name,
+                asset_name=solo_pkg.name,
+                remote_sha256=pkg_sha,
+            )
+            units_solo = ModScanner(root / "ModsSolo").scan_updatable_mod_units()
+            m_map_solo = api_solo._build_manifest_version_map(updater_solo)
+            remote_only_core_sz = dict(remote_cumulative_hf)
+            remote_only_core_sz.pop("remote_file_sizes", None)
+
+            with patch("src.finder.inspect_remote_mod_page", return_value=remote_only_core_sz), patch(
+                "main.probe_remote_mod_hashes", side_effect=_probe_core_changed
+            ), patch("src.updater.probe_remote_mod_hashes", side_effect=_probe_core_changed):
+                _, built_solo = api_solo._build_mod_entry(
+                    0, units_solo[0], updater_solo, {}, check_remote=True, manifest_ver_map=m_map_solo
+                )
+            self.assertEqual(built_solo["entry"]["statusType"], "latest")
+
+    def test_multi_file_select_versioned_prefix_and_subset_keep_latest_mode_a(self):
+        """다중 파일 선택(multi_file_select) 모드에서 버전 접미사 본체(member_prefixes) 매칭 및
+        방식 A(선택한 항목 중 미설치 파일이 있을 때만 '옵션 변경' 전환)가 정확히 동작하는지 검증."""
+        import hashlib
+        from src.scanner import ModScanner
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # 1) 버전명이 붙은 본체 + 무드렛 2개 모두 최신 버전으로 설치된 경우
+            both_dir = root / "ModsBoth" / "AI Chat BYOK"
+            both_dir.mkdir(parents=True)
+            ts4_ver = both_dir / "Sims4_AIChat_BYOK_Addon_v2.8.1.ts4script"
+            pkg_mood = both_dir / "S4m_AI_Dialogue_Moodlets.package"
+            with zipfile.ZipFile(ts4_ver, "w") as zf:
+                zf.writestr("aichat_byok/__init__.py", '__version__ = "2.8.1"\n')
+            pkg_mood.write_bytes(b"DBPF\x02\x00\x00\x00" + b"\x00" * 64)
+
+            ts4_sha = hashlib.sha256(ts4_ver.read_bytes()).hexdigest()
+            pkg_sha = hashlib.sha256(pkg_mood.read_bytes()).hexdigest()
+
+            fake_remote = {
+                "status": "free_direct",
+                "title": "S4m AI Chat BYOK",
+                "version": "2.8.1",
+                "file_name": "Sims4_AIChat_BYOK_Addon_v2.8.1.ts4script",
+                "download_url": "https://s4m-byok.prmptplus.chatgpt.site/files/Sims4_AIChat_BYOK_Addon_v2.8.1.ts4script",
+                "all_files": [
+                    (
+                        "Sims4_AIChat_BYOK_Addon_v2.8.1.ts4script",
+                        "https://s4m-byok.prmptplus.chatgpt.site/files/Sims4_AIChat_BYOK_Addon_v2.8.1.ts4script",
+                    ),
+                    (
+                        "S4m_AI_Dialogue_Moodlets.package",
+                        "https://s4m-byok.prmptplus.chatgpt.site/files/S4m_AI_Dialogue_Moodlets.package",
+                    ),
+                ],
+                "page_url": "https://s4m-byok.prmptplus.chatgpt.site/",
+                "remote_file_size": ts4_ver.stat().st_size,
+                "remote_file_sizes": {
+                    "sims4_aichat_byok_addon_v2.8.1.ts4script": ts4_ver.stat().st_size,
+                    "s4m_ai_dialogue_moodlets.package": pkg_mood.stat().st_size,
+                },
+            }
+
+            def _probe_match(dl_url, **kwargs):
+                if dl_url.endswith(".ts4script"):
+                    return {"status": "ok", "file_sha256": ts4_sha, "member_hashes": {}}
+                return {"status": "ok", "file_sha256": pkg_sha, "member_hashes": {}}
+
+            api_both = app_main.Sims4ModUpdaterAPI(root)
+            upd_both = ModUpdater(root / "ModsBoth", root / "manifest_both.json")
+            units_both = ModScanner(root / "ModsBoth").scan_updatable_mod_units()
+
+            with patch("src.finder.inspect_remote_mod_page", return_value=fake_remote), patch(
+                "main.probe_remote_mod_hashes", side_effect=_probe_match
+            ), patch("src.updater.probe_remote_mod_hashes", side_effect=_probe_match):
+                mod_id_both, built_both = api_both._build_mod_entry(
+                    0, units_both[0], upd_both, {}, check_remote=True
+                )
+            api_both._mod_cache[mod_id_both] = built_both
+            self.assertEqual(built_both["entry"]["statusType"], "latest")
+
+            # 전체 다운로드 저장 -> 최신버전 유지
+            res_all = api_both.set_mod_variant(
+                mod_id_both,
+                "download_mode:all",
+                ["Sims4_AIChat_BYOK_Addon.ts4script", "S4m_AI_Dialogue_Moodlets.package"],
+            )
+            self.assertEqual(res_all["entry"]["statusType"], "latest")
+            self.assertEqual(res_all["entry"]["statusText"], "최신버전")
+
+            # 선택 다운로드(2개 모두 선택) 저장 -> 최신버전 유지
+            res_sel_both = api_both.set_mod_variant(
+                mod_id_both,
+                "download_mode:select",
+                ["Sims4_AIChat_BYOK_Addon.ts4script", "S4m_AI_Dialogue_Moodlets.package"],
+            )
+            self.assertEqual(res_sel_both["entry"]["statusType"], "latest")
+            self.assertEqual(res_sel_both["entry"]["statusText"], "최신버전")
+
+            # 방식 A: 2개 모두 최신 설치 상태에서 본체 1개만 부분 선택 저장 -> 미설치 파일이 없으므로 최신버전 유지
+            res_sel_one = api_both.set_mod_variant(
+                mod_id_both,
+                "download_mode:select",
+                ["Sims4_AIChat_BYOK_Addon.ts4script"],
+            )
+            self.assertEqual(res_sel_one["entry"]["statusType"], "latest")
+            self.assertEqual(res_sel_one["entry"]["statusText"], "최신버전")
+            self.assertEqual(res_sel_one["entry"]["selectedVariant"], "download_mode:select")
+            self.assertEqual(res_sel_one["entry"]["selectedAddons"], ["Sims4_AIChat_BYOK_Addon.ts4script"])
+
+            # 2) 본체 1개만 설치된 경우: 미설치 무드렛 선택 시 '옵션 변경' 활성화, 다시 본체만 선택 시 '최신버전' 복원
+            core_dir = root / "ModsCoreOnly" / "AI Chat BYOK"
+            core_dir.mkdir(parents=True)
+            ts4_only = core_dir / "Sims4_AIChat_BYOK_Addon_v2.8.1.ts4script"
+            ts4_only.write_bytes(ts4_ver.read_bytes())
+
+            api_core = app_main.Sims4ModUpdaterAPI(root)
+            upd_core = ModUpdater(root / "ModsCoreOnly", root / "manifest_core.json")
+            units_core = ModScanner(root / "ModsCoreOnly").scan_updatable_mod_units()
+
+            with patch("src.finder.inspect_remote_mod_page", return_value=fake_remote), patch(
+                "main.probe_remote_mod_hashes", side_effect=_probe_match
+            ), patch("src.updater.probe_remote_mod_hashes", side_effect=_probe_match):
+                mod_id_core, built_core = api_core._build_mod_entry(
+                    0, units_core[0], upd_core, {}, check_remote=True
+                )
+            api_core._mod_cache[mod_id_core] = built_core
+            self.assertEqual(built_core["entry"]["statusType"], "latest")
+
+            # 이미 깔린 본체 1개만 선택 -> 최신버전 유지
+            res_core_keep = api_core.set_mod_variant(
+                mod_id_core,
+                "download_mode:select",
+                ["Sims4_AIChat_BYOK_Addon.ts4script"],
+            )
+            self.assertEqual(res_core_keep["entry"]["statusType"], "latest")
+
+            # 미설치된 무드렛까지 포함해 선택 -> '옵션 변경' 전환
+            res_core_add = api_core.set_mod_variant(
+                mod_id_core,
+                "download_mode:select",
+                ["Sims4_AIChat_BYOK_Addon.ts4script", "S4m_AI_Dialogue_Moodlets.package"],
+            )
+            self.assertEqual(res_core_add["entry"]["statusType"], "update")
+            self.assertEqual(res_core_add["entry"]["statusText"], "옵션 변경")
+            self.assertTrue(res_core_add["entry"]["checked"])
+
+            # 다시 본체 1개만 선택으로 되돌림 -> '최신버전'으로 정상 복원
+            res_core_revert = api_core.set_mod_variant(
+                mod_id_core,
+                "download_mode:select",
+                ["Sims4_AIChat_BYOK_Addon.ts4script"],
+            )
+            self.assertEqual(res_core_revert["entry"]["statusType"], "latest")
+            self.assertEqual(res_core_revert["entry"]["statusText"], "최신버전")
+            self.assertFalse(res_core_revert["entry"]["checked"])
+
+    def test_byok_primary_file_prefers_core_ts4script_over_moodlets_package(self):
+        """BYOK 본체(.ts4script)와 무드렛 보조(.package) 동시 설치 시 모든 폴더 구조에서 본체가 대표 파일로 선정되고,
+        타 모드의 일반 _addon_ 보조 파일 후순위 규칙 및 무드렛 단독 설치 호환성이 유지되는지 검증."""
+        from src.scanner import ModScanner
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            # 1) Mods 루트에 버전 포함 본체 + 무드렛 동시 설치 -> 본체 선택 및 Phase 1 버전(v2.8.1) 즉시 추출
+            mods_root_case = root / "CaseRoot"
+            mods_root_case.mkdir(parents=True)
+            with zipfile.ZipFile(mods_root_case / "Sims4_AIChat_BYOK_Addon_v2.8.1.ts4script", "w") as zf:
+                zf.writestr("aichat_byok/__init__.py", '__version__ = "2.8.1"\n')
+            (mods_root_case / "S4m_AI_Dialogue_Moodlets.package").write_bytes(b"DBPF\x02\x00\x00\x00" + b"\x00" * 64)
+
+            units_root = ModScanner(mods_root_case).scan_updatable_mod_units()
+            self.assertEqual(len(units_root), 1)
+            self.assertEqual(units_root[0]["primary_file_name"], "Sims4_AIChat_BYOK_Addon_v2.8.1.ts4script")
+
+            api_root = app_main.Sims4ModUpdaterAPI(root)
+            upd_root = ModUpdater(mods_root_case, root / "manifest_root.json")
+            _, p1_root = api_root._build_mod_entry(
+                0, units_root[0], upd_root, {}, check_remote=False
+            )
+            self.assertEqual(p1_root["entry"]["currentVersion"], "v2.8.1")
+
+            # 2) 공용 MOD 컨테이너 폴더에 버전 미포함 파일명(실제 BYOK 내부 구조 sims4_ai_chat_addon/*.pyc 버전 2.8.1) + 무드렛 동시 설치
+            mods_shared_case = root / "CaseShared"
+            shared_mod_dir = mods_shared_case / "MOD"
+            shared_mod_dir.mkdir(parents=True)
+            with zipfile.ZipFile(shared_mod_dir / "Sims4_AIChat_BYOK_Addon.ts4script", "w") as zf:
+                zf.writestr("sims4_ai_chat_addon/__init__.pyc", b"\x00\x00version=2.8.1\x00")
+            (shared_mod_dir / "S4m_AI_Dialogue_Moodlets.package").write_bytes(b"DBPF\x02\x00\x00\x00" + b"\x00" * 64)
+
+            units_shared = ModScanner(mods_shared_case).scan_updatable_mod_units()
+            self.assertEqual(len(units_shared), 1)
+            self.assertEqual(units_shared[0]["primary_file_name"], "Sims4_AIChat_BYOK_Addon.ts4script")
+
+            upd_shared = ModUpdater(mods_shared_case, root / "manifest_shared.json")
+            _, p1_shared = api_root._build_mod_entry(
+                0, units_shared[0], upd_shared, {}, check_remote=False
+            )
+            self.assertEqual(p1_shared["entry"]["currentVersion"], "v2.8.1")
+
+            # 3) 무드렛 .package만 단독 설치한 경우 기존대로 무드렛이 대표 파일로 선택
+            mods_solo_case = root / "CaseSolo" / "AI Chat BYOK"
+            mods_solo_case.mkdir(parents=True)
+            (mods_solo_case / "S4m_AI_Dialogue_Moodlets.package").write_bytes(b"DBPF\x02\x00\x00\x00" + b"\x00" * 64)
+            units_solo = ModScanner(root / "CaseSolo").scan_updatable_mod_units()
+            self.assertEqual(len(units_solo), 1)
+            self.assertEqual(units_solo[0]["primary_file_name"], "S4m_AI_Dialogue_Moodlets.package")
+
+            # 4) 타 모드의 실제 보조 _addon_ 파일은 기존대로 후순위가 유지되어 본체가 선택됨
+            mods_other_case = root / "CaseOther" / "FoodDelivery"
+            mods_other_case.mkdir(parents=True)
+            (mods_other_case / "LittleMsSam_FoodDelivery.package").write_bytes(b"DBPF\x02\x00\x00\x00" + b"\x00" * 64)
+            (mods_other_case / "LittleMsSam_FoodDelivery_Addon_HigherPricesBasedOnHouseholdFunds.package").write_bytes(
+                b"DBPF\x02\x00\x00\x00" + b"\x00" * 64
+            )
+            units_other = ModScanner(root / "CaseOther").scan_updatable_mod_units()
+            self.assertEqual(len(units_other), 1)
+            self.assertEqual(units_other[0]["primary_file_name"], "LittleMsSam_FoodDelivery.package")
+
+    def test_byok_multi_file_select_update_supersedes_old_version_and_preserves_unselected(self):
+        """multi_file_select 모드 업데이트 시 구버전 본체(v2.7.0)가 신버전(v2.8.1)으로 중복 없이 교체되고,
+        이후 본체 1개만 선택 다운로드할 때 기존에 설치된 무드렛 보조 파일이 비파괴 정책(방식 A)대로 보존되는지 검증."""
+        from src.finder import check_known_catalog
+
+        cat_byok = check_known_catalog("Sims4_AIChat_BYOK_Addon.ts4script")
+        self.assertIsNotNone(cat_byok)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            mods_dir = root / "Mods"
+            byok_dir = mods_dir / "AI Chat BYOK"
+            byok_dir.mkdir(parents=True)
+
+            old_core = byok_dir / "Sims4_AIChat_BYOK_Addon_v2.7.0.ts4script"
+            with zipfile.ZipFile(old_core, "w") as zf:
+                zf.writestr("sims4_ai_chat_addon/__init__.pyc", b"\x00version=2.7.0\x00")
+
+            new_core_src = root / "src_v281.ts4script"
+            with zipfile.ZipFile(new_core_src, "w") as zf:
+                zf.writestr("sims4_ai_chat_addon/__init__.pyc", b"\x00version=2.8.1\x00")
+            new_core_hf_src = root / "src_v281_hf.ts4script"
+            with zipfile.ZipFile(new_core_hf_src, "w") as zf:
+                zf.writestr("sims4_ai_chat_addon/__init__.pyc", b"\x00version=2.8.1\x00hotfix\x00")
+            moodlets_src = root / "src_moodlets.package"
+            moodlets_src.write_bytes(b"DBPF\x02\x00\x00\x00\x01\x00\x00\x00" + b"\x00" * 88)
+
+            updater = ModUpdater(
+                mods_dir,
+                root / "mods_manifest.json",
+                BackupManager(root / "backups"),
+            )
+
+            url_core = "https://s4m-byok.prmptplus.chatgpt.site/files/Sims4_AIChat_BYOK_Addon_v2.8.1.ts4script"
+            url_pkg = "https://s4m-byok.prmptplus.chatgpt.site/files/S4m_AI_Dialogue_Moodlets.package"
+
+            # 1) 전체 다운로드: 구버전 v2.7.0.ts4script는 제거되고 신버전 v2.8.1.ts4script + 무드렛 패키지 2개가 설치됨
+            def _dl_all(dl_url, dest_path, **kwargs):
+                if dl_url.endswith(".ts4script"):
+                    Path(dest_path).write_bytes(new_core_src.read_bytes())
+                else:
+                    Path(dest_path).write_bytes(moodlets_src.read_bytes())
+                return Path(dest_path)
+
+            upd_info_all = {
+                "download_url": url_core,
+                "asset_name": "Sims4_AIChat_BYOK_Addon_v2.8.1.ts4script",
+                "page_url": "https://s4m-byok.prmptplus.chatgpt.site/",
+                "latest_version": "v2.8.1",
+                "option_modal_mode": "multi_file_select",
+                "selected_variant": "download_mode:all",
+                "optional_addons": cat_byok["optional_addons"],
+                "selected_addons": [
+                    "Sims4_AIChat_BYOK_Addon.ts4script",
+                    "S4m_AI_Dialogue_Moodlets.package",
+                ],
+                "all_remote_files": [
+                    ("Sims4_AIChat_BYOK_Addon_v2.8.1.ts4script", url_core),
+                    ("S4m_AI_Dialogue_Moodlets.package", url_pkg),
+                ],
+            }
+            mod_obj_1 = {
+                "name": "Sims4_AIChat_BYOK_Addon_v2.7.0.ts4script",
+                "file_path": str(old_core),
+                "install_folder": "AI Chat BYOK",
+                "unit_files": [str(old_core)],
+            }
+            with patch("src.updater.download_file", side_effect=_dl_all):
+                installed_1 = updater.update_mod(mod_obj_1, upd_info_all, overwrite_mode="all")
+
+            self.assertFalse(old_core.exists())
+            new_core_installed = byok_dir / "Sims4_AIChat_BYOK_Addon_v2.8.1.ts4script"
+            moodlets_installed = byok_dir / "S4m_AI_Dialogue_Moodlets.package"
+            self.assertTrue(new_core_installed.exists())
+            self.assertTrue(moodlets_installed.exists())
+            self.assertEqual(
+                set(installed_1),
+                {"Sims4_AIChat_BYOK_Addon_v2.8.1.ts4script", "S4m_AI_Dialogue_Moodlets.package"},
+            )
+
+            # 2) 선택 다운로드(본체 1개만 체크): 본체만 핫픽스 본으로 갱신되고 기존 무드렛 패키지는 삭제되지 않고 보존됨
+            def _dl_core_hf(dl_url, dest_path, **kwargs):
+                self.assertTrue(dl_url.endswith(".ts4script"))
+                Path(dest_path).write_bytes(new_core_hf_src.read_bytes())
+                return Path(dest_path)
+
+            upd_info_sel = dict(upd_info_all)
+            upd_info_sel["latest_version"] = "v2.8.1 (핫픽스)"
+            upd_info_sel["selected_variant"] = "download_mode:select"
+            upd_info_sel["selected_addons"] = ["Sims4_AIChat_BYOK_Addon.ts4script"]
+            mod_obj_2 = {
+                "name": "Sims4_AIChat_BYOK_Addon_v2.8.1.ts4script",
+                "file_path": str(new_core_installed),
+                "install_folder": "AI Chat BYOK",
+                "unit_files": [str(new_core_installed), str(moodlets_installed)],
+            }
+            with patch("src.updater.download_file", side_effect=_dl_core_hf):
+                installed_2 = updater.update_mod(mod_obj_2, upd_info_sel, overwrite_mode="all")
+
+            self.assertEqual(installed_2, ["Sims4_AIChat_BYOK_Addon_v2.8.1.ts4script"])
+            self.assertEqual(new_core_installed.read_bytes(), new_core_hf_src.read_bytes())
+            self.assertTrue(moodlets_installed.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

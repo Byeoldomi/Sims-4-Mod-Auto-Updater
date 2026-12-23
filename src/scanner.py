@@ -318,17 +318,21 @@ class ModScanner:
             score = 0
 
             # 1) 핵심 코어 파일 최우선
-            if any(
-                k in f_low
-                for k in (
-                    "mc_cmd_center.ts4script",
-                    "wickedwhims_scripts.ts4script",
-                    "wonderfulwhims_scripts.ts4script",
-                    "!wamtik",
-                    "_wamtik",
-                    "m00_corelibrary_required",
+            if (
+                any(
+                    k in f_low
+                    for k in (
+                        "mc_cmd_center.ts4script",
+                        "wickedwhims_scripts.ts4script",
+                        "wonderfulwhims_scripts.ts4script",
+                        "!wamtik",
+                        "_wamtik",
+                        "m00_corelibrary_required",
+                    )
                 )
-            ) or f_low == "sims4_ai_chat.ts4script":
+                or f_low == "sims4_ai_chat.ts4script"
+                or (f_low.startswith("sims4_aichat_byok_addon") and f_low.endswith(".ts4script"))
+            ):
                 score += 250
 
             # 2) Required / Core / Base 표기 파일 우선
