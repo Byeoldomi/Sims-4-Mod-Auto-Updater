@@ -3217,6 +3217,36 @@ def _apply_windows_window_icon(window: Any, icon_path: Path) -> None:
         pass
 
 
+class _PyWebViewJSBridge:
+    """pywebview 6.x의 재귀 직렬화로부터 내부 속성(Path, ConfigManager 등)을 격리하고
+    프론트엔드에 필요한 공개 엔드포인트만 노출하는 경량 브리지 래퍼."""
+
+    _EXPOSED_METHODS = (
+        "get_initial_state",
+        "scan_mods",
+        "select_mods_folder",
+        "select_scan_subfolder",
+        "set_scan_subfolder",
+        "set_mod_variant",
+        "update_single_mod",
+        "update_selected_mods",
+        "backup_mods_folder",
+        "launch_sims4",
+        "open_mod_page",
+        "open_mod_folder",
+        "get_app_info",
+        "check_app_update",
+        "apply_app_update",
+    )
+
+    def __init__(self, api: Sims4ModUpdaterAPI) -> None:
+        self._api = api
+        for method_name in self._EXPOSED_METHODS:
+            method = getattr(api, method_name, None)
+            if callable(method):
+                setattr(self, method_name, method)
+
+
 def create_app_window() -> None:
     """pywebview 기반 심즈4 모드 자동 업데이터 데스크톱 창을 생성하고 실행합니다."""
     import inspect
@@ -3232,11 +3262,12 @@ def create_app_window() -> None:
     ui_entry = resolve_ui_entry()
     icon_path = resolve_app_icon()
     api = Sims4ModUpdaterAPI(BASE_DIR)
+    js_bridge = _PyWebViewJSBridge(api)
 
     window = webview.create_window(
         title="심즈4 모드 자동 업데이터 v0.1.8",
         url=str(ui_entry),
-        js_api=api,
+        js_api=js_bridge,
         width=760,
         height=780,
         min_size=(650, 700),

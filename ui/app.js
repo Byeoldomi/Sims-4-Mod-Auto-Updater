@@ -241,7 +241,11 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('resize', () => requestAnimationFrame(updateScrollArrows));
 
   const hasPywebview = () =>
-    Boolean(window.pywebview && window.pywebview.api);
+    Boolean(
+      window.pywebview &&
+        window.pywebview.api &&
+        typeof window.pywebview.api.get_initial_state === 'function'
+    );
 
   // 심즈4 위트 멘트 표시 및 롤링 제어
   const setWittyQuote = (text, tone = 'info') => {
@@ -2392,20 +2396,28 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
+  const onPywebviewReady = () => {
+    if (hasPywebview()) {
+      window.removeEventListener('pywebviewready', onPywebviewReady);
+      bootstrapPywebview();
+    }
+  };
+
   if (hasPywebview()) {
     bootstrapPywebview();
   } else {
-    window.addEventListener('pywebviewready', bootstrapPywebview, { once: true });
+    window.addEventListener('pywebviewready', onPywebviewReady);
     let pollElapsedMs = 0;
     pywebviewPollId = setInterval(() => {
-      pollElapsedMs += 200;
+      pollElapsedMs += 100;
       if (hasPywebview()) {
+        window.removeEventListener('pywebviewready', onPywebviewReady);
         bootstrapPywebview();
-      } else if (pollElapsedMs >= 10000) {
+      } else if (pollElapsedMs >= 15000) {
         clearInterval(pywebviewPollId);
         pywebviewPollId = null;
       }
-    }, 200);
+    }, 100);
   }
 
   const onBackendProgress = (payload) => {

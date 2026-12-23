@@ -2220,11 +2220,18 @@ class WickedWhimsAnimationSupportTest(unittest.TestCase):
 
         for removed_file in (
             "WW_ArtistadeBastardo_Animations.package",
-            "WW_Artmiel_Animations.package",
             "WW_404Dyma_Animations.package",
             "WW_Bungholio_Animations.package",
         ):
             self.assertIsNone(check_known_catalog(removed_file))
+
+        artmiel_hit = check_known_catalog("WW_Artmiel_Animations.package")
+        self.assertIsNotNone(artmiel_hit)
+        self.assertEqual(artmiel_hit["matched_catalog"], "WW Animation - Artmiel")
+        self.assertEqual(
+            artmiel_hit["primary_url"],
+            "https://www.loverslab.com/files/file/13468-artmiel-animations/",
+        )
 
     def test_loverslab_folder_date_version_suffixes_and_manual_option_ui_state(self) -> None:
         from src.backup import BackupManager
