@@ -51,7 +51,7 @@ from src.utils import (
 )
 
 APP_NAME = "심즈4 모드 자동 업데이터"
-APP_VERSION = "0.1.8"
+APP_VERSION = "0.1.8.1"
 APP_PLATFORM = "Windows 데스크톱 앱"
 APP_DESCRIPTION = "심즈 4 모드 버전 조회 · 백업 · 자동 업데이트"
 APP_CHANNEL = "GitHub Releases 공식 배포"
@@ -633,8 +633,8 @@ while ((Get-Date) -lt $deadline) {{
     Start-Sleep -Milliseconds 250
 }}
 
-# 파일 핸들 해제 추가 대기 (최대 5초)
-for ($i = 0; $i -lt 20; $i++) {{
+# 파일 핸들 해제 추가 대기 (최대 15초 — PyInstaller onefile 부트로더 정리 대기 포함)
+for ($i = 0; $i -lt 60; $i++) {{
     if (-not (Test-Path -LiteralPath $TargetExe)) {{ break }}
     try {{
         $fs = [System.IO.File]::Open($TargetExe, 'Open', 'ReadWrite', 'None')
@@ -690,6 +690,13 @@ try {{
 }}
 
 # 5. 앱 재실행 (성공 시 새 버전, 롤백 시 복구된 기존 버전)
+# 구버전 PyInstaller 부트로더 환경 변수가 새 프로세스로 상속되지 않도록 제거
+try {{
+    Get-ChildItem Env: -ErrorAction SilentlyContinue |
+        Where-Object {{ $_.Name -like '_PYI_*' -or $_.Name -like '_MEIPASS*' }} |
+        ForEach-Object {{ Remove-Item -LiteralPath ("Env:" + $_.Name) -ErrorAction SilentlyContinue }}
+}} catch {{}}
+
 try {{
     if (Test-Path -LiteralPath $TargetExe) {{
         Start-Process -FilePath $TargetExe -WorkingDirectory $TargetDir
@@ -715,6 +722,16 @@ if ($SelfScript -and (Test-Path -LiteralPath $SelfScript)) {{
     return script_path
 
 
+def _build_clean_relaunch_env(base_env: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    """PyInstaller(--onefile) 부트로더 환경 변수가 재실행 프로세스에 상속되지 않도록 정제한 환경 변수를 반환합니다."""
+    source = os.environ if base_env is None else base_env
+    return {
+        k: v
+        for k, v in source.items()
+        if not k.upper().startswith(("_PYI_", "_MEIPASS"))
+    }
+
+
 def launch_windows_swap_helper(script_path: Path) -> None:
     """생성된 PowerShell 헬퍼 스크립트를 부모 프로세스와 분리된 백그라운드 프로세스로 실행합니다."""
     if sys.platform != "win32":
@@ -723,9 +740,10 @@ def launch_windows_swap_helper(script_path: Path) -> None:
             status_code=UpdateStatusCode.HELPER_LAUNCH_FAILED,
         )
 
+    # 주의: Windows PowerShell 5.1에 DETACHED_PROCESS를 지정하면 콘솔 핸들 부재로
+    # 스크립트를 전혀 실행하지 않고 종료 코드 0으로 즉시 종료되므로 사용하지 않습니다.
     creation_flags = (
-        getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
-        | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
+        getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
         | getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
     )
     cmd = [
@@ -744,6 +762,7 @@ def launch_windows_swap_helper(script_path: Path) -> None:
             cmd,
             close_fds=True,
             creationflags=creation_flags,
+            env=_build_clean_relaunch_env(),
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             stdin=subprocess.DEVNULL,

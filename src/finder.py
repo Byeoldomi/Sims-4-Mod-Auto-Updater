@@ -11744,6 +11744,9 @@ def inspect_remote_mod_page(
                         except Exception:
                             pass
                         all_files: List[Tuple[str, str]] = [(fname, direct_dl)]
+                        remote_file_sizes: Dict[str, int] = {}
+                        if remote_file_size > 0:
+                            remote_file_sizes[fname.lower()] = remote_file_size
                         seen_byok_names = {fname.lower()}
                         pkg_candidates = (
                             soup_byok.select("aside.latest a[href$='.package']")
@@ -11764,6 +11767,23 @@ def inspect_remote_mod_page(
                                 continue
                             seen_byok_names.add(pkg_fname.lower())
                             all_files.append((pkg_fname, pkg_dl))
+                            try:
+                                r_pkg_sz = safe_https_get(
+                                    pkg_dl,
+                                    headers={"User-Agent": headers["User-Agent"]},
+                                    stream=True,
+                                    timeout=6,
+                                )
+                                try:
+                                    pkg_cl_raw = str(r_pkg_sz.headers.get("Content-Length") or "").strip()
+                                    if pkg_cl_raw.isdigit() and int(pkg_cl_raw) > 0:
+                                        remote_file_sizes[pkg_fname.lower()] = int(pkg_cl_raw)
+                                finally:
+                                    r_pkg_sz.close()
+                            except NetworkSecurityError:
+                                raise
+                            except Exception:
+                                pass
                         return {
                             "status": "free_direct",
                             "title": page_title,
@@ -11773,6 +11793,7 @@ def inspect_remote_mod_page(
                             "all_files": all_files,
                             "page_url": url,
                             "remote_file_size": remote_file_size,
+                            "remote_file_sizes": remote_file_sizes,
                         }
         except NetworkSecurityError:
             raise

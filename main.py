@@ -73,7 +73,7 @@ def resolve_ui_entry() -> Path:
 class Sims4ModUpdaterAPI:
     """pywebview 프론트엔드(ui/app.js)와 Python 백엔드(src/*)를 연결하는 엔드포인트 클래스."""
 
-    SCAN_CACHE_SCHEMA_VERSION = 42
+    SCAN_CACHE_SCHEMA_VERSION = 43
 
     @staticmethod
     def _is_variant_installed(vc: Dict[str, Any], unit_names_low: set[str]) -> bool:
@@ -1421,7 +1421,33 @@ class Sims4ModUpdaterAPI:
         )
         remote_file_size = int(update_info.get("remote_file_size") or 0)
         asset_name = str(update_info.get("asset_name") or "").strip()
+        asset_leaf_low = Path(asset_name.replace("\\", "/")).name.strip().lower() if asset_name else ""
+        eff_remote_sizes: Dict[str, int] = {}
+        if isinstance(update_info.get("remote_file_sizes"), dict):
+            for r_k, r_v in update_info["remote_file_sizes"].items():
+                r_leaf = Path(str(r_k or "").replace("\\", "/")).name.strip().lower()
+                try:
+                    r_sz_val = int(r_v or 0)
+                except (TypeError, ValueError):
+                    r_sz_val = 0
+                if r_leaf and r_leaf.endswith((".ts4script", ".package")) and r_sz_val > 0:
+                    eff_remote_sizes[r_leaf] = r_sz_val
+        if remote_file_size > 0 and asset_leaf_low.endswith((".ts4script", ".package")):
+            eff_remote_sizes.setdefault(asset_leaf_low, remote_file_size)
+
+        eff_remote_sizes_by_nk: Dict[str, Optional[int]] = {}
+        for r_leaf, r_sz_val in eff_remote_sizes.items():
+            r_nk = normalize_mod_filename_key(r_leaf)
+            if not r_nk:
+                continue
+            if r_nk in eff_remote_sizes_by_nk:
+                eff_remote_sizes_by_nk[r_nk] = None
+            else:
+                eff_remote_sizes_by_nk[r_nk] = r_sz_val
+
         binary_hotfix_mismatch = False
+        any_matched_size_diff = False
+        matched_size_checks: List[Tuple[Path, int, int]] = []
         local_fsize = 0
         if primary_path:
             try:
@@ -1430,25 +1456,60 @@ class Sims4ModUpdaterAPI:
                     local_fsize = loc_p.stat().st_size
             except OSError:
                 local_fsize = 0
-        if (
-            direct_file
-            and remote_file_size > 0
-            and asset_name.lower().endswith((".ts4script", ".package"))
-            and not update_info.get("is_multi_file_bundle")
-            and primary_path
-        ):
+        if direct_file and eff_remote_sizes and (primary_path or unit.get("unit_files")):
             try:
-                loc_p = Path(primary_path)
-                if loc_p.exists() and loc_p.is_file() and loc_p.name.lower() == asset_name.lower():
+                unit_paths_for_size: List[Path] = []
+                seen_unit_size_low: set[str] = set()
+                raw_unit_size_cands = list(unit.get("unit_files") or [])
+                if primary_path:
+                    raw_unit_size_cands.insert(0, primary_path)
+                for raw_up in raw_unit_size_cands:
+                    if not raw_up:
+                        continue
+                    up = Path(str(raw_up))
+                    if not (up.exists() and up.is_file()):
+                        continue
+                    up_key = str(up.resolve()).lower()
+                    if up_key in seen_unit_size_low:
+                        continue
+                    seen_unit_size_low.add(up_key)
+                    unit_paths_for_size.append(up)
+
+                for up in unit_paths_for_size:
+                    up_low = up.name.lower()
+                    exp_rem_sz = eff_remote_sizes.get(up_low)
+                    if exp_rem_sz is None:
+                        up_nk = normalize_mod_filename_key(up_low)
+                        if up_nk:
+                            exp_rem_sz = eff_remote_sizes_by_nk.get(up_nk)
+                    if exp_rem_sz and exp_rem_sz > 0:
+                        matched_size_checks.append((up, up.stat().st_size, exp_rem_sz))
+
+                if matched_size_checks:
+                    any_matched_size_diff = any(
+                        lp_sz != rem_sz for _, lp_sz, rem_sz in matched_size_checks
+                    )
+                    all_units_size_matched = (
+                        len(matched_size_checks) == len(unit_paths_for_size)
+                        and not any_matched_size_diff
+                    )
                     loc_tok = self._normalize_version_token(local_ver)
                     rem_tok = self._normalize_version_token(latest_ver_clean)
-                    if local_fsize == remote_file_size and rem_tok and (not loc_tok or is_mtime_fallback or self._is_hotfix_subversion_of(loc_tok, rem_tok)):
+                    if all_units_size_matched and rem_tok and (
+                        not loc_tok or is_mtime_fallback or self._is_hotfix_subversion_of(loc_tok, rem_tok)
+                    ):
                         local_ver = self._format_display_version(rem_tok)
                         display_local_ver = local_ver
-                    elif local_fsize != remote_file_size and manifest_promoted and bin_ver:
+                    elif any_matched_size_diff and manifest_promoted and bin_ver:
                         local_ver = self._format_display_version(bin_ver)
                         display_local_ver = local_ver
-                    elif local_fsize != remote_file_size and loc_tok and rem_tok and loc_tok.lower() == rem_tok.lower() and "(핫픽스" in rem_tok:
+                        if loc_tok and rem_tok and self._normalize_version_token(local_ver).lower() == rem_tok.lower():
+                            if "(핫픽스" not in rem_tok:
+                                latest_ver_clean = f"{self._format_display_version(rem_tok)} (핫픽스)"
+                            binary_hotfix_mismatch = True
+                    elif any_matched_size_diff and loc_tok and rem_tok and loc_tok.lower() == rem_tok.lower():
+                        if "(핫픽스" not in rem_tok:
+                            latest_ver_clean = f"{self._format_display_version(rem_tok)} (핫픽스)"
                         binary_hotfix_mismatch = True
             except OSError:
                 pass
@@ -1567,7 +1628,8 @@ class Sims4ModUpdaterAPI:
                         or not manifest_asset_name
                         or manifest_asset_name.lower() == asset_name.lower()
                     )
-                    and (remote_file_size <= 0 or local_fsize == remote_file_size)
+                    and not any_matched_size_diff
+                    and (remote_file_size <= 0 or bool(matched_size_checks) or local_fsize == remote_file_size)
                 )
                 is_updatable = False if same_verified_asset else bool(update_info.get("has_update"))
 
@@ -2620,15 +2682,18 @@ class Sims4ModUpdaterAPI:
                     for oa in available_addons
                     if isinstance(oa, dict) and oa.get("file_name")
                 }
-                installed_all_low = {k for k in allowed_all_low if k in unit_names_low}
+                installed_all_low = {
+                    str(oa.get("file_name") or "").strip().lower()
+                    for oa in available_addons
+                    if isinstance(oa, dict) and oa.get("file_name") and self._is_addon_installed(oa, unit_names_low)
+                }
                 target_low_set = (
                     allowed_all_low
                     if is_all_mode
                     else {str(fn).strip().lower() for fn in (update_info.get("selected_addons") or [])}
                 )
                 variant_changed = bool(target_low_set - installed_all_low)
-                if is_all_mode:
-                    addon_changed = False
+                addon_changed = False
             else:
                 matched_entry_vc = next(
                     (
@@ -2663,6 +2728,11 @@ class Sims4ModUpdaterAPI:
                     entry["statusText"] = "옵션 변경"
                     entry["checked"] = True
                     entry["disabled"] = False
+            elif not variant_changed and not addon_changed and entry.get("statusText") == "옵션 변경":
+                entry["statusType"] = "latest"
+                entry["statusText"] = "최신버전"
+                entry["checked"] = False
+                entry["disabled"] = False
 
             entry_copy = dict(entry)
 
@@ -3265,7 +3335,7 @@ def create_app_window() -> None:
     js_bridge = _PyWebViewJSBridge(api)
 
     window = webview.create_window(
-        title="심즈4 모드 자동 업데이터 v0.1.8",
+        title="심즈4 모드 자동 업데이터 v0.1.8.1",
         url=str(ui_entry),
         js_api=js_bridge,
         width=760,

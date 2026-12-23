@@ -1,5 +1,5 @@
 /**
- * Sims 4 Mod Auto Updater v0.1.8 - Web UI & pywebview Bridge Controller
+ * Sims 4 Mod Auto Updater v0.1.8.1 - Web UI & pywebview Bridge Controller
  */
 
 const DEFAULT_MODS = [];
@@ -1882,12 +1882,12 @@ document.addEventListener('DOMContentLoaded', () => {
   // ========================================================================
   const normalizeAppVersionLabel = (rawVersion) => {
     const cleaned = String(rawVersion || '').trim();
-    if (!cleaned) return 'v0.1.8';
+    if (!cleaned) return 'v0.1.8.1';
     return /^v/i.test(cleaned) ? `v${cleaned.slice(1)}` : `v${cleaned}`;
   };
 
   const detectedHeaderVersion = normalizeAppVersionLabel(
-    appVersionBadgeEl ? appVersionBadgeEl.textContent : 'v0.1.8'
+    appVersionBadgeEl ? appVersionBadgeEl.textContent : 'v0.1.8.1'
   );
 
   let appMetaState = {

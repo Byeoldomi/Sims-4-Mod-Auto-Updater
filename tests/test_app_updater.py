@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import hashlib
 import io
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
 import zipfile
 from pathlib import Path
 from typing import Any, Dict, List
 from unittest.mock import MagicMock, patch
 
-import pytest
 import requests
 
 from main import Sims4ModUpdaterAPI
@@ -18,7 +23,9 @@ from src.app_updater import (
     AppUpdateIntegrityError,
     AppUpdater,
     UpdateStatusCode,
+    _build_clean_relaunch_env,
     generate_windows_swap_script,
+    launch_windows_swap_helper,
     safe_extract_update_zip,
 )
 from src.utils import ZipSlipSecurityError
@@ -50,7 +57,7 @@ class _FakeStreamResponse:
             yield self._payload[idx : idx + chunk_size]
 
 
-def test_semver_comparison_and_manifest_fields(tmp_path: Path) -> None:
+def _case_semver_comparison_and_manifest_fields(tmp_path: Path) -> None:
     updater = AppUpdater(current_version="0.1.8", temp_root_dir=tmp_path)
 
     manifest_new = {
@@ -91,7 +98,7 @@ def test_semver_comparison_and_manifest_fields(tmp_path: Path) -> None:
     assert res_same["required_update_size"] == 0
 
 
-def test_network_timeout_and_rate_limit_status_codes(tmp_path: Path) -> None:
+def _case_network_timeout_and_rate_limit_status_codes(tmp_path: Path) -> None:
     bridge = AppUpdateBridgeAPI(current_version="0.1.8", temp_root_dir=tmp_path)
 
     with patch(
@@ -123,7 +130,7 @@ def test_network_timeout_and_rate_limit_status_codes(tmp_path: Path) -> None:
     assert res_limit["retry_after"] == 120
 
 
-def test_chunked_download_and_sha256_verification_success(tmp_path: Path) -> None:
+def _case_chunked_download_and_sha256_verification_success(tmp_path: Path) -> None:
     payload = b"MZ" + (b"SIMS4UPDATER" * 20000)
     expected_sha256 = hashlib.sha256(payload).hexdigest()
 
@@ -163,7 +170,13 @@ def test_chunked_download_and_sha256_verification_success(tmp_path: Path) -> Non
     assert events[-1]["percent"] == 100
 
 
-def test_sha256_mismatch_blocks_and_cleans_staging(tmp_path: Path) -> None:
+def _assert_raises(exc_type: type[BaseException]):
+    """표준 unittest와 pytest 양쪽 러너에서 외부 의존성 없이 예외 발생을 검증하는 컨텍스트 매니저."""
+    tc = unittest.TestCase()
+    return tc.assertRaises(exc_type)
+
+
+def _case_sha256_mismatch_blocks_and_cleans_staging(tmp_path: Path) -> None:
     payload = b"MZ_TAMPERED_BINARY_DATA"
     wrong_sha256 = "0" * 64
 
@@ -181,13 +194,13 @@ def test_sha256_mismatch_blocks_and_cleans_staging(tmp_path: Path) -> None:
         "src.app_updater.safe_https_get",
         return_value=_FakeStreamResponse(payload),
     ):
-        with pytest.raises(AppUpdateIntegrityError):
+        with _assert_raises(AppUpdateIntegrityError):
             updater.download_and_verify_update(update_info=info)
 
     assert list(tmp_path.glob("update_*")) == []
 
 
-def test_zip_download_and_safe_extraction(tmp_path: Path) -> None:
+def _case_zip_download_and_safe_extraction(tmp_path: Path) -> None:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("Sims4ModUpdater_v0.1.9.exe", b"MZ_NEW_EXE_CONTENT")
@@ -222,28 +235,34 @@ def test_zip_download_and_safe_extraction(tmp_path: Path) -> None:
     assert any(e["stage"] == "extracting" for e in events)
 
 
-@pytest.mark.parametrize(
-    "malicious_entry",
-    [
-        "../../outside_evil.exe",
-        "..\\..\\outside_evil.exe",
-        "/etc/passwd",
-        "C:\\Windows\\System32\\evil.exe",
-    ],
+MALICIOUS_ZIP_SLIP_ENTRIES = (
+    "../../outside_evil.exe",
+    "..\\..\\outside_evil.exe",
+    "/etc/passwd",
+    "C:\\Windows\\System32\\evil.exe",
 )
-def test_zip_slip_attack_is_blocked(tmp_path: Path, malicious_entry: str) -> None:
+
+
+def _check_zip_slip_blocked(tmp_path: Path, malicious_entry: str) -> None:
     zip_path = tmp_path / "malicious.zip"
     with zipfile.ZipFile(zip_path, "w") as zf:
         zf.writestr(malicious_entry, b"evil")
 
     extract_dir = tmp_path / "isolated_extract"
-    with pytest.raises(ZipSlipSecurityError):
+    with _assert_raises(ZipSlipSecurityError):
         safe_extract_update_zip(zip_path, extract_dir)
 
     assert not extract_dir.exists()
 
 
-def test_generate_windows_swap_script_contains_pid_backup_rollback_relaunch(tmp_path: Path) -> None:
+def _case_zip_slip_attack_is_blocked(tmp_path: Path) -> None:
+    for idx, malicious_entry in enumerate(MALICIOUS_ZIP_SLIP_ENTRIES):
+        case_dir = tmp_path / f"case_{idx}"
+        case_dir.mkdir(parents=True, exist_ok=True)
+        _check_zip_slip_blocked(case_dir, malicious_entry)
+
+
+def _case_generate_windows_swap_script_contains_pid_backup_rollback_relaunch(tmp_path: Path) -> None:
     target_exe = tmp_path / "Sims4ModUpdater_v0.1.8.exe"
     new_exe = tmp_path / "staging" / "Sims4ModUpdater_v0.1.9.exe"
     staging_dir = tmp_path / "staging"
@@ -267,10 +286,80 @@ def test_generate_windows_swap_script_contains_pid_backup_rollback_relaunch(tmp_
     assert "Copy-Item -LiteralPath $NewExe -Destination $TargetExe" in content
     assert "Move-Item -LiteralPath $BackupExe -Destination $TargetExe" in content
     assert "Start-Process -FilePath $TargetExe" in content
+    assert "_PYI_*" in content
+    assert "_MEIPASS*" in content
     assert "Remove-Item -LiteralPath $StagingDir -Recurse" in content
 
 
-def test_standalone_bridge_launches_swap_helper_and_schedules_exit(tmp_path: Path) -> None:
+def _case_launch_windows_swap_helper_uses_safe_flags_and_strips_pyi_env(tmp_path: Path) -> None:
+    """PowerShell 헬퍼 실행 시 DETACHED_PROCESS를 제외하고 PyInstaller 환경 변수를 제거하는지 확인."""
+    script_path = tmp_path / "swap_test.ps1"
+    script_path.write_text("Write-Output 'ok'\n", encoding="utf-8-sig")
+
+    fake_env = {
+        "PATH": os.environ.get("PATH", ""),
+        "_PYI_APPLICATION_HOME_DIR": r"C:\Temp\_MEI12345",
+        "_PYI_PARENT_PROCESS_LEVEL": "1",
+        "_PYI_ARCHIVE_FILE": r"C:\App\old.exe",
+        "_MEIPASS2": r"C:\Temp\_MEI12345",
+        "KEEP_ME": "yes",
+    }
+    cleaned = _build_clean_relaunch_env(fake_env)
+    assert "KEEP_ME" in cleaned
+    assert "_PYI_APPLICATION_HOME_DIR" not in cleaned
+    assert "_PYI_PARENT_PROCESS_LEVEL" not in cleaned
+    assert "_PYI_ARCHIVE_FILE" not in cleaned
+    assert "_MEIPASS2" not in cleaned
+
+    with (
+        patch.object(sys, "platform", "win32"),
+        patch.dict(os.environ, fake_env, clear=True),
+        patch("src.app_updater.subprocess.Popen") as mock_popen,
+    ):
+        launch_windows_swap_helper(script_path)
+
+    mock_popen.assert_called_once()
+    kwargs = mock_popen.call_args.kwargs
+    flags = kwargs["creationflags"]
+    detached_flag = getattr(subprocess, "DETACHED_PROCESS", 0x00000008)
+    new_group_flag = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
+    no_window_flag = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+    assert (flags & detached_flag) == 0
+    assert (flags & new_group_flag) == new_group_flag
+    assert (flags & no_window_flag) == no_window_flag
+
+    passed_env = kwargs["env"]
+    assert passed_env["KEEP_ME"] == "yes"
+    assert "_PYI_APPLICATION_HOME_DIR" not in passed_env
+    assert "_MEIPASS2" not in passed_env
+
+
+def _case_launch_windows_swap_helper_actually_executes_ps1_on_windows(tmp_path: Path) -> None:
+    """Windows 환경에서 모킹 없이 launch_windows_swap_helper가 .ps1 스크립트를 실제로 실행하는지 검증."""
+    if sys.platform != "win32":
+        return
+
+    marker_file = tmp_path / "helper_executed.txt"
+    script_path = tmp_path / "real_exec_check.ps1"
+    escaped_marker = str(marker_file.resolve()).replace("'", "''")
+    script_path.write_text(
+        f"Set-Content -LiteralPath '{escaped_marker}' -Value 'EXECUTED_OK' -Encoding UTF8\n",
+        encoding="utf-8-sig",
+    )
+
+    launch_windows_swap_helper(script_path)
+
+    deadline = time.monotonic() + 15.0
+    while time.monotonic() < deadline:
+        if marker_file.exists() and marker_file.read_text(encoding="utf-8-sig").strip() == "EXECUTED_OK":
+            break
+        time.sleep(0.15)
+
+    assert marker_file.exists(), "launch_windows_swap_helper가 PowerShell 스크립트를 실행하지 못했습니다."
+    assert marker_file.read_text(encoding="utf-8-sig").strip() == "EXECUTED_OK"
+
+
+def _case_standalone_bridge_launches_swap_helper_and_schedules_exit(tmp_path: Path) -> None:
     fake_exe = tmp_path / "Sims4ModUpdater_v0.1.8.exe"
     fake_exe.write_bytes(b"MZ_OLD_EXE")
 
@@ -310,7 +399,7 @@ def test_standalone_bridge_launches_swap_helper_and_schedules_exit(tmp_path: Pat
     assert mock_window.evaluate_js.call_count >= 2
 
 
-def test_main_api_delegates_to_bridge_without_touching_frontend(tmp_path: Path) -> None:
+def _case_main_api_delegates_to_bridge_without_touching_frontend(tmp_path: Path) -> None:
     api = Sims4ModUpdaterAPI(tmp_path)
     mock_window = MagicMock()
     api.set_window(mock_window)
@@ -320,7 +409,7 @@ def test_main_api_delegates_to_bridge_without_touching_frontend(tmp_path: Path) 
     assert info["version"].startswith("v")
 
 
-def test_zip_release_with_inner_exe_sha256_passes_and_selects_matching_exe(tmp_path: Path) -> None:
+def _case_zip_release_with_inner_exe_sha256_passes_and_selects_matching_exe(tmp_path: Path) -> None:
     """ZIP으로 배포되면서 release_hash.txt / 매니페스트에는 내부 .exe의 SHA-256만 기재된 경우 정상 검증·선택되는지 확인."""
     old_exe_bytes = b"MZ_OLD_V018_BINARY"
     new_exe_bytes = b"MZ_NEW_V019_BINARY_PAYLOAD"
@@ -364,7 +453,7 @@ def test_zip_release_with_inner_exe_sha256_passes_and_selects_matching_exe(tmp_p
     assert replacement_exe.read_bytes() == new_exe_bytes
 
 
-def test_zip_release_with_tampered_inner_exe_blocks_and_cleans_staging(tmp_path: Path) -> None:
+def _case_zip_release_with_tampered_inner_exe_blocks_and_cleans_staging(tmp_path: Path) -> None:
     """ZIP 자체 해시와 내부 .exe 해시가 모두 기대값과 다를 경우 즉시 차단되고 격리 폴더가 삭제되는지 확인."""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -385,13 +474,13 @@ def test_zip_release_with_tampered_inner_exe_blocks_and_cleans_staging(tmp_path:
         "src.app_updater.safe_https_get",
         return_value=_FakeStreamResponse(zip_bytes),
     ):
-        with pytest.raises(AppUpdateIntegrityError):
+        with _assert_raises(AppUpdateIntegrityError):
             updater.download_and_verify_update(update_info=info)
 
     assert list(tmp_path.glob("update_*")) == []
 
 
-def test_github_releases_fallback_zip_asset_with_exe_release_hash_end_to_end(tmp_path: Path) -> None:
+def _case_github_releases_fallback_zip_asset_with_exe_release_hash_end_to_end(tmp_path: Path) -> None:
     """GitHub Releases에 Sims.4.Mod.Auto.Updater.zip + release_hash.txt(.exe 해시) 조합으로 게시된 경우 전체 업데이트 흐름 검증."""
     new_exe_bytes = b"MZ_GITHUB_RELEASE_V019_EXE"
     exe_sha256 = hashlib.sha256(new_exe_bytes).hexdigest()
@@ -480,3 +569,61 @@ def test_github_releases_fallback_zip_asset_with_exe_release_hash_end_to_end(tmp
     mock_launch.assert_called_once()
     script_text = Path(apply_res["helper_script"]).read_text(encoding="utf-8-sig")
     assert "Sims4ModUpdater_v0.1.9.exe" in script_text
+
+
+class AppUpdaterUnittestBridge(unittest.TestCase):
+    """pytest가 설치되지 않은 가상환경(.venv)의 표준 unittest discover에서도
+    모든 자동 업데이트 테스트가 누락 없이 실행되도록 연결하는 표준 테스트 스위트."""
+
+    def _run_with_tmp_path(self, fn) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            fn(Path(td))
+
+    def test_semver_comparison_and_manifest_fields(self) -> None:
+        self._run_with_tmp_path(_case_semver_comparison_and_manifest_fields)
+
+    def test_network_timeout_and_rate_limit_status_codes(self) -> None:
+        self._run_with_tmp_path(_case_network_timeout_and_rate_limit_status_codes)
+
+    def test_chunked_download_and_sha256_verification_success(self) -> None:
+        self._run_with_tmp_path(_case_chunked_download_and_sha256_verification_success)
+
+    def test_sha256_mismatch_blocks_and_cleans_staging(self) -> None:
+        self._run_with_tmp_path(_case_sha256_mismatch_blocks_and_cleans_staging)
+
+    def test_zip_download_and_safe_extraction(self) -> None:
+        self._run_with_tmp_path(_case_zip_download_and_safe_extraction)
+
+    def test_zip_slip_attack_is_blocked(self) -> None:
+        for malicious_entry in MALICIOUS_ZIP_SLIP_ENTRIES:
+            with self.subTest(malicious_entry=malicious_entry):
+                with tempfile.TemporaryDirectory() as td:
+                    _check_zip_slip_blocked(Path(td), malicious_entry)
+
+    def test_generate_windows_swap_script_contains_pid_backup_rollback_relaunch(self) -> None:
+        self._run_with_tmp_path(_case_generate_windows_swap_script_contains_pid_backup_rollback_relaunch)
+
+    def test_launch_windows_swap_helper_uses_safe_flags_and_strips_pyi_env(self) -> None:
+        self._run_with_tmp_path(_case_launch_windows_swap_helper_uses_safe_flags_and_strips_pyi_env)
+
+    def test_launch_windows_swap_helper_actually_executes_ps1_on_windows(self) -> None:
+        self._run_with_tmp_path(_case_launch_windows_swap_helper_actually_executes_ps1_on_windows)
+
+    def test_standalone_bridge_launches_swap_helper_and_schedules_exit(self) -> None:
+        self._run_with_tmp_path(_case_standalone_bridge_launches_swap_helper_and_schedules_exit)
+
+    def test_main_api_delegates_to_bridge_without_touching_frontend(self) -> None:
+        self._run_with_tmp_path(_case_main_api_delegates_to_bridge_without_touching_frontend)
+
+    def test_zip_release_with_inner_exe_sha256_passes_and_selects_matching_exe(self) -> None:
+        self._run_with_tmp_path(_case_zip_release_with_inner_exe_sha256_passes_and_selects_matching_exe)
+
+    def test_zip_release_with_tampered_inner_exe_blocks_and_cleans_staging(self) -> None:
+        self._run_with_tmp_path(_case_zip_release_with_tampered_inner_exe_blocks_and_cleans_staging)
+
+    def test_github_releases_fallback_zip_asset_with_exe_release_hash_end_to_end(self) -> None:
+        self._run_with_tmp_path(_case_github_releases_fallback_zip_asset_with_exe_release_hash_end_to_end)
+
+
+if __name__ == "__main__":
+    unittest.main()
