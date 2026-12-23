@@ -1109,9 +1109,14 @@ class ModUpdater:
                     meta_ver = (f"v{meta_ver_raw.lstrip('vV')}" if meta_ver_raw else "")
                 folder_low = (folder_name or "").strip().lower()
                 t_name_low = (target_name or "").strip().lower()
-                if "byok" in t_name_low:
+                if "byok" in t_name_low or "s4m_ai_dialogue_moodlets" in t_name_low:
                     return rem_ver or "v2.8.1"
-                if ("ai chat" in folder_low or "aichat" in folder_low or "sims4_ai_chat" in t_name_low or "sims 4 ai chat" in t_name_low) and "byok" not in t_name_low:
+                if (
+                    "ai chat" in folder_low
+                    or "aichat" in folder_low
+                    or "sims4_ai_chat" in t_name_low
+                    or "sims 4 ai chat" in t_name_low
+                ) and "byok" not in t_name_low and "s4m_ai_dialogue_moodlets" not in t_name_low:
                     return rem_ver or "v2.9.0"
                 if (
                     "dramagenerator" in t_name_low
@@ -1149,6 +1154,8 @@ class ModUpdater:
                     return rem_ver or "2026.11.27"
                 if "anonny" in t_name_low or "anonny" in folder_low:
                     return rem_ver or "v1.7"
+                if "artmiel" in t_name_low or "artmiel" in folder_low:
+                    return rem_ver or "2021.06.29"
                 if "asketo" in t_name_low or "asketo" in folder_low:
                     return rem_ver or "2020.09.18"
                 if (
@@ -1702,12 +1709,24 @@ class ModUpdater:
                     if str(x).strip()
                 ]
                 chosen_stems = {Path(x).stem.lower() for x in chosen_addons_raw}
+                chosen_prefixes: set[str] = set()
+                for oa in (update_info.get("optional_addons") or []):
+                    if not isinstance(oa, dict):
+                        continue
+                    oa_fn = str(oa.get("file_name") or "").strip().lower()
+                    if oa_fn and (oa_fn in chosen_addons_raw or Path(oa_fn).stem.lower() in chosen_stems):
+                        for mp in (oa.get("member_prefixes") or []):
+                            mp_low = str(mp or "").strip().lower()
+                            if mp_low:
+                                chosen_prefixes.add(mp_low)
                 if not chosen_addons_raw:
                     raise ValueError("선택 다운로드할 파일이 선택되지 않았습니다. 최소 1개 이상의 파일을 선택해 주세요.")
                 selected_pairs = [
                     (fn, dl)
                     for fn, dl in orig_all_pairs
-                    if fn.lower() in chosen_addons_raw or Path(fn).stem.lower() in chosen_stems
+                    if fn.lower() in chosen_addons_raw
+                    or Path(fn).stem.lower() in chosen_stems
+                    or any(fn.lower().startswith(mp) for mp in chosen_prefixes)
                 ]
                 archive_pairs = [
                     (fn, dl)

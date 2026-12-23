@@ -2015,11 +2015,48 @@ KNOWN_CATALOG = [
         ]
     },
     {
-        "keywords": ["sims4_aichat_byok_addon", "aichat_byok", "byok_addon", "sims 4 ai chat byok addon"],
+        "keywords": [
+            "sims4_aichat_byok_addon.ts4script",
+            "s4m_ai_dialogue_moodlets.package",
+            "sims4_aichat_byok_addon",
+            "s4m_ai_dialogue_moodlets",
+            "aichat_byok",
+            "byok_addon",
+            "sims 4 ai chat byok addon",
+        ],
         "name": "Sims 4 AI Chat BYOK Addon",
         "creator": "lvl2032",
         "mod_title": "Sims 4 AI Chat BYOK Addon",
+        "override_mod_title": True,
         "version": "2.7.0 (핫픽스)",
+        "requires_option_modal": True,
+        "option_modal_mode": "multi_file_select",
+        "option_modal_prompt": "다운로드 방식을 선택해 주세요. ('전체 다운로드' 시 본체 + 감정 무드렛 패키지 2개 모두 설치 / '선택 다운로드' 시 원하는 파일만 다중 선택)",
+        "option_presets": [
+            {
+                "file_name": "download_mode:all",
+                "mode": "all",
+                "label": "전체 다운로드 (2개 파일 모두 다운로드)",
+                "description": "Sims4_AIChat_BYOK_Addon (.ts4script)과 S4m_AI_Dialogue_Moodlets.package 2개 파일을 모두 다운로드합니다.",
+            },
+            {
+                "file_name": "download_mode:select",
+                "mode": "select",
+                "label": "선택 다운로드 (원하는 파일 다중 선택)",
+                "description": "아래 2개 파일 중 원하는 항목만 여러 개 선택해 다운로드합니다.",
+            },
+        ],
+        "optional_addons": [
+            {
+                "file_name": "Sims4_AIChat_BYOK_Addon.ts4script",
+                "label": "Sims 4 AI Chat BYOK Addon 본체 (.ts4script)",
+                "member_prefixes": ["sims4_aichat_byok_addon"],
+            },
+            {
+                "file_name": "S4m_AI_Dialogue_Moodlets.package",
+                "label": "S4m_AI_Dialogue_Moodlets (감정 무드렛 패키지 · 선택)",
+            },
+        ],
         "links": [
             ("제작자 공식 사이트", "S4m AI Chat BYOK 공식 배포 페이지", "https://s4m-byok.prmptplus.chatgpt.site/")
         ]
@@ -6775,6 +6812,38 @@ KNOWN_CATALOG = [
                 "LoversLab (공식)",
                 "[Sims 4] Anonny's Sex Animations for WickedWhims | Anonny",
                 "https://www.loverslab.com/files/file/3639-sims-4-anonnys-sex-animations-for-wickedwhims/",
+            )
+        ],
+    },
+    {
+        "keywords": [
+            "ww_artmiel_animations.package",
+            "ww_artmiel_animations.zip",
+            "ww_artmiel_animations",
+            "ww_artmiel_animation",
+            "ww_artmiel",
+            "artmiel_ww",
+            "artmiel ww",
+            "artmiel_anim",
+            "artmiel anim",
+            "artmiel_animations",
+            "artmiel animations",
+            "13468-artmiel-animations",
+            "artmiel",
+            "ww animation - artmiel",
+        ],
+        "ww_creator_aliases": ["artmiel"],
+        "name": "WW Animation - Artmiel",
+        "creator": "Artmiel",
+        "mod_title": "WW Animation - Artmiel",
+        "override_mod_title": True,
+        "is_ww_animation": True,
+        "version": "2021.06.29",
+        "links": [
+            (
+                "LoversLab (공식)",
+                "Artmiel Animations | Artmiel",
+                "https://www.loverslab.com/files/file/13468-artmiel-animations/",
             )
         ],
     },
@@ -11674,12 +11743,34 @@ def inspect_remote_mod_page(
                             raise
                         except Exception:
                             pass
+                        all_files: List[Tuple[str, str]] = [(fname, direct_dl)]
+                        seen_byok_names = {fname.lower()}
+                        pkg_candidates = (
+                            soup_byok.select("aside.latest a[href$='.package']")
+                            + soup_byok.select("a[href$='.package']")
+                        )
+                        for pkg_a in pkg_candidates:
+                            pkg_href = (pkg_a.get("href") or "").strip()
+                            if not pkg_href:
+                                continue
+                            pkg_dl = urllib.parse.urljoin(url, pkg_href)
+                            if not is_valid_https_url(pkg_dl):
+                                continue
+                            pkg_fname = (
+                                (pkg_a.get("download") or "").strip()
+                                or urllib.parse.unquote(urllib.parse.urlparse(pkg_dl).path.split("/")[-1]).strip()
+                            )
+                            if not pkg_fname or pkg_fname.lower() in seen_byok_names:
+                                continue
+                            seen_byok_names.add(pkg_fname.lower())
+                            all_files.append((pkg_fname, pkg_dl))
                         return {
                             "status": "free_direct",
                             "title": page_title,
                             "version": ver_str,
                             "file_name": fname,
                             "download_url": direct_dl,
+                            "all_files": all_files,
                             "page_url": url,
                             "remote_file_size": remote_file_size,
                         }
