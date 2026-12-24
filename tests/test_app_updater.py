@@ -571,6 +571,68 @@ def _case_github_releases_fallback_zip_asset_with_exe_release_hash_end_to_end(tm
     assert "Sims4ModUpdater_v0.1.9.exe" in script_text
 
 
+def _case_release_url_resolution_and_open_release_page(tmp_path: Path) -> None:
+    updater = AppUpdater(current_version="0.1.8.2", temp_root_dir=tmp_path)
+
+    # 1) 명시적 html_url 우선 사용
+    res_explicit = updater.evaluate_manifest(
+        {
+            "version": "v0.1.9",
+            "html_url": "https://github.com/Byeoldomi/Sims-4-Mod-Auto-Updater/releases/tag/v0.1.9",
+            "download_url": "https://github.com/Byeoldomi/Sims-4-Mod-Auto-Updater/releases/download/v0.1.9/Sims4ModUpdater_v0.1.9.exe",
+            "release_notes": "긴 릴리즈 로그",
+        }
+    )
+    assert res_explicit["release_url"] == "https://github.com/Byeoldomi/Sims-4-Mod-Auto-Updater/releases/tag/v0.1.9"
+
+    # 2) release_url 미지정 시 download_url에서 /releases/tag/<tag> 유추
+    res_inferred = updater.evaluate_manifest(
+        {
+            "version": "v0.2.0",
+            "download_url": "https://github.com/CustomOwner/CustomRepo/releases/download/v0.2.0/app.exe",
+        }
+    )
+    assert res_inferred["release_url"] == "https://github.com/CustomOwner/CustomRepo/releases/tag/v0.2.0"
+
+    # 3) open_release_page 보안 검증 및 브라우저 열기
+    bridge = AppUpdateBridgeAPI(current_version="0.1.8.2", temp_root_dir=tmp_path)
+    bridge.updater._last_check_result = res_explicit
+
+    with patch("src.app_updater.webbrowser.open") as mock_open:
+        ok_res = bridge.open_release_page()
+        assert ok_res["ok"] is True
+        assert ok_res["release_url"] == "https://github.com/Byeoldomi/Sims-4-Mod-Auto-Updater/releases/tag/v0.1.9"
+        mock_open.assert_called_once_with(
+            "https://github.com/Byeoldomi/Sims-4-Mod-Auto-Updater/releases/tag/v0.1.9"
+        )
+
+    with patch("src.app_updater.webbrowser.open") as mock_open:
+        bad_host = bridge.open_release_page("https://evil.example.com/releases/tag/v0.1.9")
+        assert bad_host["ok"] is False
+        mock_open.assert_not_called()
+
+    with patch("src.app_updater.webbrowser.open") as mock_open:
+        bad_scheme = bridge.open_release_page("http://github.com/Byeoldomi/Sims-4-Mod-Auto-Updater/releases/tag/v0.1.9")
+        assert bad_scheme["ok"] is False
+        mock_open.assert_not_called()
+
+
+def _case_update_tab_ui_shows_release_log_button_and_hides_inline_notes(_tmp_path: Path) -> None:
+    root_dir = Path(__file__).resolve().parent.parent
+    index_html = (root_dir / "ui" / "index.html").read_text(encoding="utf-8")
+    app_js = (root_dir / "ui" / "app.js").read_text(encoding="utf-8")
+
+    status_text_idx = index_html.index('id="app-update-status-text"')
+    release_btn_idx = index_html.index('id="btn-view-release-log"')
+    subtext_idx = index_html.index('id="app-update-subtext"')
+    assert status_text_idx < release_btn_idx < subtext_idx
+    assert "릴리즈 로그 보기" in index_html
+
+    assert "detailLines.push(String(res.release_notes)" not in app_js
+    assert "open_app_release_page" in app_js
+    assert "v0.1.8.2" in index_html
+
+
 class AppUpdaterUnittestBridge(unittest.TestCase):
     """pytest가 설치되지 않은 가상환경(.venv)의 표준 unittest discover에서도
     모든 자동 업데이트 테스트가 누락 없이 실행되도록 연결하는 표준 테스트 스위트."""
@@ -623,6 +685,12 @@ class AppUpdaterUnittestBridge(unittest.TestCase):
 
     def test_github_releases_fallback_zip_asset_with_exe_release_hash_end_to_end(self) -> None:
         self._run_with_tmp_path(_case_github_releases_fallback_zip_asset_with_exe_release_hash_end_to_end)
+
+    def test_release_url_resolution_and_open_release_page(self) -> None:
+        self._run_with_tmp_path(_case_release_url_resolution_and_open_release_page)
+
+    def test_update_tab_ui_shows_release_log_button_and_hides_inline_notes(self) -> None:
+        self._run_with_tmp_path(_case_update_tab_ui_shows_release_log_button_and_hides_inline_notes)
 
 
 if __name__ == "__main__":

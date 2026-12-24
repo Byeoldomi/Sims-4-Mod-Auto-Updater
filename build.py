@@ -7,7 +7,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-APP_NAME = "Sims4ModUpdater_v0.1.8.1"
+APP_NAME = "Sims4ModUpdater_v0.1.8.2"
 RELEASE_ZIP_NAME = "Sims.4.Mod.Auto.Updater.zip"
 ENTRY_SCRIPT = "main.py"
 ICON_PATH = Path(__file__).parent.resolve() / "ui" / "app_icon.ico"

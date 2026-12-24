@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>심즈4 모드 자동 업데이터 v0.1.8.1</title>
+  <title>심즈4 모드 자동 업데이터 v0.1.8.2</title>
   <link rel="icon" type="image/x-icon" href="app_icon.ico" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -21,7 +21,7 @@
             <div class="brand-eyebrow">THE SIMS 4 MOD UTILITY</div>
             <div class="brand-title-row">
               <h1 class="app-title">심즈4 모드 자동 업데이터</h1>
-              <span class="version-badge app-version">v0.1.8.1</span>
+              <span class="version-badge app-version">v0.1.8.2</span>
             </div>
           </div>
         </div>
@@ -342,7 +342,7 @@
             <div id="info-hero-name" class="settings-hero-name">심즈4 모드 자동 업데이터</div>
             <div class="settings-hero-meta">
               <span class="settings-hero-subtitle">Sims 4 Mod Auto Updater</span>
-              <span id="info-version-badge" class="version-badge">v0.1.8.1</span>
+              <span id="info-version-badge" class="version-badge">v0.1.8.2</span>
             </div>
           </div>
         </div>
@@ -354,7 +354,7 @@
           </div>
           <div class="settings-info-row">
             <dt class="settings-info-label">현재 버전</dt>
-            <dd id="info-app-version" class="settings-info-value version-num">v0.1.8.1</dd>
+            <dd id="info-app-version" class="settings-info-value version-num">v0.1.8.2</dd>
           </div>
           <div class="settings-info-row">
             <dt class="settings-info-label">실행 환경</dt>
@@ -381,7 +381,7 @@
         <div class="update-version-row">
           <div class="update-version-meta">
             <span class="update-version-label">현재 설치된 버전</span>
-            <strong id="update-current-version" class="update-version-value version-num">v0.1.8.1</strong>
+            <strong id="update-current-version" class="update-version-value version-num">v0.1.8.2</strong>
           </div>
           <button type="button" id="btn-check-app-update" class="sim-btn btn-check-update">
             업데이트 확인
@@ -393,6 +393,16 @@
           <p id="app-update-status-text" class="update-status-message">
             업데이트 확인 버튼을 눌러 최신 버전을 확인해 주세요.
           </p>
+          <div id="app-update-release-link-wrap" class="update-release-link-wrap is-hidden">
+            <button
+              type="button"
+              id="btn-view-release-log"
+              class="sim-btn btn-release-log"
+              title="해당 버전의 GitHub 릴리즈 페이지로 이동합니다"
+            >
+              릴리즈 로그 보기
+            </button>
+          </div>
           <p id="app-update-subtext" class="update-status-subtext is-hidden"></p>
 
           <div id="app-update-action-wrap" class="update-action-wrap is-hidden">

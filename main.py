@@ -3224,6 +3224,10 @@ class Sims4ModUpdaterAPI:
         """새 버전 격리 다운로드, SHA-256 검증, Zip Slip 방어 및 Windows .ps1 교체 헬퍼 실행을 위임합니다."""
         return self.app_update_api.apply_app_update()
 
+    def open_app_release_page(self, release_url: str = "") -> Dict[str, Any]:
+        """감지된 새 버전의 GitHub 릴리스 페이지를 기본 웹 브라우저로 엽니다."""
+        return self.app_update_api.open_release_page(release_url)
+
 
 def resolve_app_icon() -> Optional[Path]:
     """소스 실행 및 PyInstaller 번들 환경 모두에서 전용 앱 아이콘(.ico) 경로를 탐색합니다."""
@@ -3307,6 +3311,7 @@ class _PyWebViewJSBridge:
         "get_app_info",
         "check_app_update",
         "apply_app_update",
+        "open_app_release_page",
     )
 
     def __init__(self, api: Sims4ModUpdaterAPI) -> None:
@@ -3335,7 +3340,7 @@ def create_app_window() -> None:
     js_bridge = _PyWebViewJSBridge(api)
 
     window = webview.create_window(
-        title="심즈4 모드 자동 업데이터 v0.1.8.1",
+        title="심즈4 모드 자동 업데이터 v0.1.8.2",
         url=str(ui_entry),
         js_api=js_bridge,
         width=760,

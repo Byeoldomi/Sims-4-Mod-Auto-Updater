@@ -1,5 +1,5 @@
 /**
- * Sims 4 Mod Auto Updater v0.1.8.1 - Web UI & pywebview Bridge Controller
+ * Sims 4 Mod Auto Updater v0.1.8.2 - Web UI & pywebview Bridge Controller
  */
 
 const DEFAULT_MODS = [];
@@ -111,6 +111,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const appUpdateStatusCard = document.getElementById('app-update-status-card');
   const appUpdateStatusBadge = document.getElementById('app-update-status-badge');
   const appUpdateStatusText = document.getElementById('app-update-status-text');
+  const appUpdateReleaseLinkWrap = document.getElementById('app-update-release-link-wrap');
+  const viewReleaseLogBtn = document.getElementById('btn-view-release-log');
   const appUpdateSubtext = document.getElementById('app-update-subtext');
   const appUpdateActionWrap = document.getElementById('app-update-action-wrap');
   const applyAppUpdateBtn = document.getElementById('btn-apply-app-update');
@@ -1882,12 +1884,12 @@ document.addEventListener('DOMContentLoaded', () => {
   // ========================================================================
   const normalizeAppVersionLabel = (rawVersion) => {
     const cleaned = String(rawVersion || '').trim();
-    if (!cleaned) return 'v0.1.8.1';
+    if (!cleaned) return 'v0.1.8.2';
     return /^v/i.test(cleaned) ? `v${cleaned.slice(1)}` : `v${cleaned}`;
   };
 
   const detectedHeaderVersion = normalizeAppVersionLabel(
-    appVersionBadgeEl ? appVersionBadgeEl.textContent : 'v0.1.8.1'
+    appVersionBadgeEl ? appVersionBadgeEl.textContent : 'v0.1.8.2'
   );
 
   let appMetaState = {
@@ -1902,6 +1904,7 @@ document.addEventListener('DOMContentLoaded', () => {
     status: 'idle', // 'idle' | 'checking' | 'available' | 'latest' | 'updating' | 'error'
     currentVersion: appMetaState.version,
     latestVersion: '',
+    releaseUrl: '',
     subtext: '',
     progress: 0,
     progressText: '',
@@ -1935,6 +1938,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const latestVersion = next.latestVersion
       ? normalizeAppVersionLabel(next.latestVersion)
       : '';
+    const releaseUrl = typeof next.releaseUrl === 'string' ? next.releaseUrl.trim() : '';
     const subtext = typeof next.subtext === 'string' ? next.subtext : '';
     const progress = typeof next.progress === 'number' ? Math.max(0, Math.min(100, next.progress)) : 0;
     const progressText = typeof next.progressText === 'string' ? next.progressText : '';
@@ -1943,6 +1947,7 @@ document.addEventListener('DOMContentLoaded', () => {
       status,
       currentVersion,
       latestVersion,
+      releaseUrl,
       subtext,
       progress,
       progressText,
@@ -2012,6 +2017,14 @@ document.addEventListener('DOMContentLoaded', () => {
         appUpdateStatusText.textContent =
           '업데이트 확인 버튼을 눌러 최신 버전을 확인해 주세요.';
       }
+    }
+
+    const showReleaseLink = status === 'available' && Boolean(releaseUrl);
+    if (appUpdateReleaseLinkWrap) {
+      appUpdateReleaseLinkWrap.classList.toggle('is-hidden', !showReleaseLink);
+    }
+    if (viewReleaseLogBtn) {
+      viewReleaseLogBtn.disabled = !showReleaseLink;
     }
 
     if (appUpdateSubtext) {
@@ -2144,13 +2157,14 @@ document.addEventListener('DOMContentLoaded', () => {
           if (metaParts.length > 0) {
             detailLines.push(metaParts.join(' · '));
           }
-          if (res?.release_notes) {
-            detailLines.push(String(res.release_notes).trim());
-          }
+          const resolvedReleaseUrl =
+            String(res?.release_url || '').trim() ||
+            `https://github.com/Byeoldomi/Sims-4-Mod-Auto-Updater/releases/tag/${normalizeAppVersionLabel(latestVer)}`;
           setAppUpdateState({
             status: 'available',
             currentVersion: currentVer,
             latestVersion: latestVer,
+            releaseUrl: resolvedReleaseUrl,
             subtext: detailLines.join('\n'),
           });
         } else {
@@ -2261,9 +2275,36 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  const openAppReleaseLog = async () => {
+    const releaseUrl = String(appUpdateState.releaseUrl || '').trim();
+    if (!releaseUrl) return;
+
+    if (hasPywebview() && typeof window.pywebview.api.open_app_release_page === 'function') {
+      try {
+        const res = await window.pywebview.api.open_app_release_page(releaseUrl);
+        if (res?.ok === false) {
+          setLog(res?.error || '릴리즈 페이지를 열지 못했습니다.');
+        } else if (res?.message) {
+          setLog(res.message);
+        }
+      } catch (err) {
+        setLog(`릴리즈 페이지 열기 실패: ${String(err || '')}`);
+      }
+      return;
+    }
+
+    window.open(releaseUrl, '_blank', 'noopener,noreferrer');
+  };
+
   if (checkAppUpdateBtn) {
     checkAppUpdateBtn.addEventListener('click', () => {
       checkForAppUpdate();
+    });
+  }
+
+  if (viewReleaseLogBtn) {
+    viewReleaseLogBtn.addEventListener('click', () => {
+      openAppReleaseLog();
     });
   }
 
@@ -2512,5 +2553,6 @@ document.addEventListener('DOMContentLoaded', () => {
     setAppUpdateState,
     checkForAppUpdate,
     applyAppUpdate,
+    openAppReleaseLog,
   };
 });
