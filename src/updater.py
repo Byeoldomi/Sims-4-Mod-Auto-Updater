@@ -298,7 +298,7 @@ class ModUpdater:
         api_url = f"https://api.github.com/repos/{repo_clean}/releases/latest"
         validate_https_url(api_url, allow_fragment=False, purpose="GitHub 원격 카탈로그 조회")
         headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Sims4ModAutoUpdater/0.1.8",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Sims4ModAutoUpdater/0.1.8.2",
             "Accept": "application/vnd.github.v3+json"
         }
         try:
@@ -365,7 +365,7 @@ class ModUpdater:
         url = "https://deaderpool-mccc.com/downloads.html"
         validate_https_url(url, allow_fragment=False, purpose="MCCC 공식 카탈로그 조회")
         headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Sims4ModAutoUpdater/0.1.8"
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Sims4ModAutoUpdater/0.1.8.2"
         }
 
         try:

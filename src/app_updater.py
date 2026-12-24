@@ -28,6 +28,7 @@ import tempfile
 import threading
 import time
 import uuid
+import webbrowser
 import zipfile
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -51,7 +52,7 @@ from src.utils import (
 )
 
 APP_NAME = "심즈4 모드 자동 업데이터"
-APP_VERSION = "0.1.8.1"
+APP_VERSION = "0.1.8.2"
 APP_PLATFORM = "Windows 데스크톱 앱"
 APP_DESCRIPTION = "심즈 4 모드 버전 조회 · 백업 · 자동 업데이트"
 APP_CHANNEL = "GitHub Releases 공식 배포"
@@ -142,6 +143,39 @@ def format_version_tag(raw_version: Any) -> str:
     """화면 표시용 'vX.Y.Z' 형식 문자열로 반환합니다."""
     norm = normalize_version_string(raw_version)
     return f"v{norm}" if norm else f"v{APP_VERSION}"
+
+
+def _resolve_release_page_url(
+    raw_url: Any = "",
+    download_url: Any = "",
+    tag_name: Any = "",
+) -> str:
+    """릴리스 페이지 URL을 우선순위에 따라 해석합니다.
+    1) 명시적 release_url / html_url
+    2) GitHub download_url에서 /releases/tag/<tag> 유추
+    3) 기본 GitHub 저장소의 /releases/tag/<tag> 폴백
+    """
+    explicit = str(raw_url or "").strip()
+    if explicit:
+        return explicit
+
+    dl = str(download_url or "").strip()
+    if dl:
+        parsed = urlparse(dl)
+        host = (parsed.hostname or "").lower()
+        if host in ("github.com", "www.github.com"):
+            match = re.match(r"^/([^/]+/[^/]+)/releases/download/([^/]+)/", parsed.path or "")
+            if match:
+                repo_slug, dl_tag = match.group(1), match.group(2)
+                return f"https://github.com/{repo_slug}/releases/tag/{dl_tag}"
+
+    tag = str(tag_name or "").strip()
+    if tag:
+        if not tag.lower().startswith("v") and re.match(r"^\d+\.\d+", tag):
+            tag = f"v{tag}"
+        return f"https://github.com/{DEFAULT_GITHUB_REPO}/releases/tag/{tag}"
+
+    return f"https://github.com/{DEFAULT_GITHUB_REPO}/releases"
 
 
 def parse_semantic_version(raw_version: Any) -> Version:
@@ -1049,9 +1083,16 @@ class AppUpdater:
             if sha256_value and not exe_sha256:
                 exe_sha256 = sha256_value
 
+        release_url = _resolve_release_page_url(
+            raw_url=release.get("html_url"),
+            download_url=download_url,
+            tag_name=tag_name,
+        )
+
         return {
             "version": tag_name,
             "download_url": download_url,
+            "release_url": release_url,
             "file_name": file_name,
             "file_size": file_size,
             "required_update_size": file_size,
@@ -1131,6 +1172,17 @@ class AppUpdater:
             or ""
         ).strip()
 
+        release_url = _resolve_release_page_url(
+            raw_url=(
+                manifest.get("release_url")
+                or manifest.get("html_url")
+                or manifest.get("release_page_url")
+                or ""
+            ),
+            download_url=download_url,
+            tag_name=manifest.get("tag_name") or raw_latest or format_version_tag(latest_ver_obj),
+        )
+
         archive_sha256_value = str(
             manifest.get("archive_sha256")
             or manifest.get("zip_sha256")
@@ -1190,6 +1242,7 @@ class AppUpdater:
             "required_update_size": required_update_size,
             "required_update_size_formatted": format_file_size(required_update_size),
             "download_url": download_url,
+            "release_url": release_url,
             "file_name": file_name,
             "sha256": sha256_value,
             "archive_sha256": archive_sha256_value,
@@ -1658,6 +1711,45 @@ class AppUpdateBridgeAPI:
                 message="원격 업데이트 정보를 불러오지 못했습니다.",
                 error=str(exc),
             )
+
+    def open_release_page(self, release_url: str = "") -> Dict[str, Any]:
+        """지정한 버전의 GitHub 릴리스 페이지를 기본 웹 브라우저로 안전하게 엽니다."""
+        target_url = str(release_url or "").strip()
+        if not target_url and isinstance(self.updater._last_check_result, dict):
+            target_url = str(self.updater._last_check_result.get("release_url") or "").strip()
+
+        if not target_url:
+            return {
+                "ok": False,
+                "error": "열 수 있는 릴리즈 페이지 주소가 없습니다.",
+            }
+
+        try:
+            validate_https_url(target_url, allow_fragment=True, purpose="GitHub 릴리스 페이지 열기")
+            parsed = urlparse(target_url)
+            host = (parsed.hostname or "").lower()
+            if host not in ("github.com", "www.github.com"):
+                log_security_warning(f"허용되지 않은 릴리스 페이지 호스트 차단: {target_url!r}")
+                return {
+                    "ok": False,
+                    "error": "안전한 GitHub 릴리즈 주소만 열 수 있습니다.",
+                }
+            webbrowser.open(target_url)
+            return {
+                "ok": True,
+                "release_url": target_url,
+                "message": "해당 버전의 GitHub 릴리즈 페이지를 브라우저에서 열었습니다.",
+            }
+        except NetworkSecurityError as exc:
+            return {
+                "ok": False,
+                "error": str(exc),
+            }
+        except Exception as exc:
+            return {
+                "ok": False,
+                "error": f"릴리즈 페이지를 열지 못했습니다: {exc}",
+            }
 
     def apply_app_update(self) -> Dict[str, Any]:
         """새 버전 격리 다운로드 → SHA-256 검증 → Zip Slip 방어 → Windows .ps1 교체 헬퍼 실행 및 종료."""
