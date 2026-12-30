@@ -308,6 +308,46 @@ KNOWN_CATALOG = [
     },
     {
         "keywords": [
+            "[utopya] first kiss mod a0.3.package",
+            "[utopya] first kiss mod a0.1.package",
+            "[utopya] first kiss mod",
+            "[utopya] first kiss",
+            "utopya_first_kiss",
+            "first kiss mod",
+            "first_kiss_mod",
+            "firstkissmod",
+            "[utopya] heightslidercompatibility",
+            "heightslidercompatibility",
+            "height slider compatibility",
+        ],
+        "name": "First Kiss Mod",
+        "creator": "UTOPYA",
+        "mod_title": "First Kiss Mod",
+        "override_mod_title": True,
+        "version": "a0.3",
+        "requires_option_modal": True,
+        "option_modal_prompt": "본체 모드는 필수 설치되며, 키 슬라이더 호환 스크립트([UTOPYA] HeightSliderCompatibility)는 원하는 경우 선택해 함께 다운로드할 수 있습니다.",
+        "option_presets": [
+            {
+                "file_name": "[UTOPYA] First Kiss Mod a0.3.package",
+                "label": "First Kiss Mod 본체 (a0.3 · 필수)",
+                "description": "[UTOPYA] First Kiss Mod a0.3.package (퍼스트 키스 모드 본체)",
+            },
+        ],
+        "optional_addons": [
+            {
+                "file_name": "[UTOPYA] HeightSliderCompatibility v2.ts4script",
+                "label": "HeightSliderCompatibility (v2 · 키 슬라이더 호환 · 선택)",
+                "member_prefixes": ["[utopya] heightslidercompatibility"],
+            },
+        ],
+        "links": [
+            ("Patreon (공식)", "First Kiss Mod a0.3 | UTOPYA", "https://www.patreon.com/UTOPYA_cc/posts/first-kiss-1-0-176476758"),
+            ("Patreon 채널", "UTOPYA Official Patreon", "https://www.patreon.com/UTOPYA_cc")
+        ]
+    },
+    {
+        "keywords": [
             "[utopya] mistletoe kiss mod v0.1.package",
             "[utopya] mistletoe kiss mod",
             "[utopya] mistletoe kiss",
@@ -8049,6 +8089,12 @@ def _extract_from_single_ts4script(path: Path) -> Dict[str, Any]:
     return info
 
 
+_DBPF_SLIDER_RESOURCE_TYPES = {
+    0x0355E0A6,  # BOND (슬라이더/본 변형)
+    0xDB43E069,  # DMap (디폼 맵/슬라이더)
+    0x8B18FF6E,  # HotspotControl (CAS 슬라이더 드래그 핫스팟 컨트롤)
+    0xC5F6763E,  # SimModifier (CAS 슬라이더/심 모디파이어 정의)
+}
 _DBPF_CC_RESOURCE_TYPES = {
     0x034AEECB,  # CASP (CAS Part: 헤어/의상/스킨/악세사리/바디 파츠)
     0x015A1849,  # GEOM (3D Sim 메쉬)
@@ -8061,6 +8107,10 @@ _DBPF_CC_RESOURCE_TYPES = {
     0x0355E0A6,  # BOND (슬라이더/본 변형)
     0x025ED6F4,  # SIMO (심 모디파이어/프리셋)
     0xDB43E069,  # DMap (디폼 맵/슬라이더)
+    0x8B18FF6E,  # HotspotControl (CAS 슬라이더 드래그 핫스팟 컨트롤)
+    0xC5F6763E,  # SimModifier (CAS 슬라이더/심 모디파이어 정의)
+    0x9D1AB874,  # Sculpt (얼굴/신체 조형 프리셋)
+    0xEAA32ADD,  # CASPreset (CAS 프리셋)
     0x6B20C4F3,  # CLIP (애니메이션/포즈 클립)
 }
 _DBPF_DATA_OR_GFX_TYPES = {
@@ -8089,6 +8139,7 @@ def _extract_from_single_package(path: Path) -> Dict[str, Any]:
         "has_data_or_gfx_resource": False,
         "has_stbl_resource": False,
         "has_cc_mesh_or_casp_resource": False,
+        "has_slider_resource": False,
     }
     if not path.exists() or not path.is_file():
         return info
@@ -8124,6 +8175,8 @@ def _extract_from_single_package(path: Path) -> Dict[str, Any]:
                 res_type = const_type if const_type is not None else struct.unpack_from("<I", idx_data, pos)[0]
                 if res_type in _DBPF_CC_RESOURCE_TYPES:
                     info["has_cc_mesh_or_casp_resource"] = True
+                if res_type in _DBPF_SLIDER_RESOURCE_TYPES:
+                    info["has_slider_resource"] = True
                 elif res_type in _DBPF_DATA_OR_GFX_TYPES:
                     info["has_data_or_gfx_resource"] = True
                 elif res_type == _DBPF_STBL_TYPE:
@@ -8507,6 +8560,18 @@ def is_plain_cc_or_pose_package(file_path: Path, check_root_cc: bool = False) ->
     if meta.get("is_ww_cas_addon") and not meta.get("has_gameplay_xml"):
         return True
 
+    # 순수 CAS 슬라이더(.package: BOND/DMap/HotspotControl/SimModifier 포함, 게임플레이·UI·번역 리소스 없음)는
+    # PRIO 등 우선순위/모드 폴더에 있더라도 업데이터 대상에서 제외
+    if (
+        meta.get("has_slider_resource")
+        and not meta.get("has_gameplay_xml")
+        and not meta.get("has_data_or_gfx_resource")
+        and not meta.get("has_stbl_resource")
+        and not meta.get("manifest_name")
+        and not meta.get("urls")
+    ):
+        return True
+
     if not check_root_cc:
         return False
 
@@ -8559,6 +8624,7 @@ def extract_mod_file_metadata(file_path: Optional[str]) -> Dict[str, Any]:
         "has_data_or_gfx_resource": False,
         "has_stbl_resource": False,
         "has_cc_mesh_or_casp_resource": False,
+        "has_slider_resource": False,
     }
     if not file_path:
         return empty_result
@@ -8613,6 +8679,7 @@ def _extract_mod_file_metadata_uncached(p: Path) -> Dict[str, Any]:
         "has_data_or_gfx_resource": False,
         "has_stbl_resource": False,
         "has_cc_mesh_or_casp_resource": False,
+        "has_slider_resource": False,
     }
 
     suffix = p.suffix.lower()
@@ -8691,6 +8758,7 @@ def _extract_mod_file_metadata_uncached(p: Path) -> Dict[str, Any]:
     result["has_data_or_gfx_resource"] = bool(pkg_info.get("has_data_or_gfx_resource"))
     result["has_stbl_resource"] = bool(pkg_info.get("has_stbl_resource"))
     result["has_cc_mesh_or_casp_resource"] = bool(pkg_info.get("has_cc_mesh_or_casp_resource"))
+    result["has_slider_resource"] = bool(pkg_info.get("has_slider_resource"))
 
     for c in (pkg_info.get("creators", []) + scr_info.get("creators", [])):
         if c and c not in result["creators"]:
@@ -8727,6 +8795,14 @@ def _extract_mod_file_metadata_uncached(p: Path) -> Dict[str, Any]:
         if mc_core_info.get("version"):
             result["version"] = mc_core_info["version"].lstrip("vV")
             result["binary_version"] = result["version"]
+    if (
+        not result["version"]
+        and "heightslidercompatibility" in p.name.lower()
+        and p.suffix.lower() == ".ts4script"
+        and not extract_version_from_filename(p.name)
+    ):
+        result["version"] = "1"
+        result["binary_version"] = "1"
 
     fn_bracket = re.search(r"\[([^\]]+)\]", p.stem)
     m_by_fn = re.search(r"[\s_]by[\s_]*([a-zA-Z0-9_-]+)$", p.stem, flags=re.IGNORECASE)
@@ -10376,15 +10452,25 @@ def _inspect_simfileshare_page(
         return None
     sfs_id = m_id.group(1)
     cdn_dl = f"https://simfileshare.net/download/{sfs_id}/?dl"
+    alt_cdn_dl = f"https://cdn.simfileshare.net/download/{sfs_id}/?dl"
     try:
-        r = safe_https_get(cdn_dl, headers={"User-Agent": headers["User-Agent"]}, stream=True, timeout=timeout)
-        try:
-            status_code = r.status_code
-            cd_hdr = r.headers.get("Content-Disposition") or ""
-            last_mod_hdr = r.headers.get("Last-Modified") or ""
-            final_dl = r.url or cdn_dl
-        finally:
-            r.close()
+        status_code = 0
+        cd_hdr = ""
+        ct_hdr = ""
+        last_mod_hdr = ""
+        final_dl = cdn_dl
+        for cand_dl in (cdn_dl, alt_cdn_dl):
+            r = safe_https_get(cand_dl, headers={"User-Agent": headers["User-Agent"]}, stream=True, timeout=timeout)
+            try:
+                status_code = r.status_code
+                cd_hdr = r.headers.get("Content-Disposition") or ""
+                ct_hdr = (r.headers.get("Content-Type") or "").lower()
+                last_mod_hdr = r.headers.get("Last-Modified") or ""
+                final_dl = r.url or cand_dl
+            finally:
+                r.close()
+            if status_code == 200 and (cd_hdr or "html" not in ct_hdr):
+                break
         if status_code != 200:
             return None
         validate_https_url(final_dl, allow_fragment=True, purpose="SimFileShare 최종 다운로드 URL")
@@ -10393,7 +10479,19 @@ def _inspect_simfileshare_page(
         if m_cd:
             fname = urllib.parse.unquote(m_cd.group(1).strip())
         if not fname:
-            fname = target_mod_name if "." in target_mod_name else f"sfs_{sfs_id}.package"
+            if "zip" in ct_hdr:
+                stem = Path(target_mod_name).stem if target_mod_name else f"sfs_{sfs_id}"
+                fname = f"{stem}.zip"
+            elif "rar" in ct_hdr:
+                stem = Path(target_mod_name).stem if target_mod_name else f"sfs_{sfs_id}"
+                fname = f"{stem}.rar"
+            elif "7z" in ct_hdr:
+                stem = Path(target_mod_name).stem if target_mod_name else f"sfs_{sfs_id}"
+                fname = f"{stem}.7z"
+            elif "html" in ct_hdr:
+                fname = f"sfs_{sfs_id}.zip"
+            else:
+                fname = target_mod_name if "." in target_mod_name else f"sfs_{sfs_id}.package"
         fn_ver = extract_version_from_filename(fname)
         ver_str = fn_ver.lstrip("vV") if fn_ver else ""
         if not ver_str and last_mod_hdr:
@@ -12604,7 +12702,7 @@ def inspect_remote_mod_page(
                             ver_str = "2026.03.25"
 
                         if (
-                            (is_same_target_file and str(post_id) not in ("166618081", "158968693", "142863954"))
+                            (is_same_target_file and str(post_id) not in ("166618081", "158968693", "142863954", "176476758"))
                             or "wamtik" in best_fn.lower()
                             or str(post_id) in ("69121597", "69172769", "115299392", "151330104", "108516027", "130600688", "27751117", "44832679", "166429206", "159477437", "146833653", "114984579", "112677899", "111074342", "137123858", "125422688", "160426834", "149952231", "152419156")
                             or (str(post_id) == "142863954" and "ride together" not in best_fn.lower())
@@ -13222,7 +13320,7 @@ def inspect_remote_mod_page(
                             ver_str = "2026.03.25"
 
                         if (
-                            (is_same_target_file and str(post_id) not in ("166618081", "158968693", "142863954"))
+                            (is_same_target_file and str(post_id) not in ("166618081", "158968693", "142863954", "176476758"))
                             or "wamtik" in best_fn.lower()
                             or str(post_id) in ("69121597", "69172769", "115299392", "151330104", "108516027", "130600688", "27751117", "44832679", "166429206", "159477437", "146833653", "114984579", "112677899", "111074342", "137123858", "125422688", "160426834", "149952231", "152419156")
                             or (str(post_id) == "142863954" and "ride together" not in best_fn.lower())

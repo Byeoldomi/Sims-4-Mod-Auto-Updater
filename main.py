@@ -73,7 +73,7 @@ def resolve_ui_entry() -> Path:
 class Sims4ModUpdaterAPI:
     """pywebview 프론트엔드(ui/app.js)와 Python 백엔드(src/*)를 연결하는 엔드포인트 클래스."""
 
-    SCAN_CACHE_SCHEMA_VERSION = 43
+    SCAN_CACHE_SCHEMA_VERSION = 48
 
     @staticmethod
     def _is_variant_installed(vc: Dict[str, Any], unit_names_low: set[str]) -> bool:
@@ -1435,15 +1435,17 @@ class Sims4ModUpdaterAPI:
         if remote_file_size > 0 and asset_leaf_low.endswith((".ts4script", ".package")):
             eff_remote_sizes.setdefault(asset_leaf_low, remote_file_size)
 
-        eff_remote_sizes_by_nk: Dict[str, Optional[int]] = {}
+        eff_remote_sizes_by_nk: Dict[Tuple[str, str], Optional[int]] = {}
         for r_leaf, r_sz_val in eff_remote_sizes.items():
             r_nk = normalize_mod_filename_key(r_leaf)
-            if not r_nk:
+            r_ext = Path(r_leaf).suffix.lower()
+            if not r_nk or not r_ext:
                 continue
-            if r_nk in eff_remote_sizes_by_nk:
-                eff_remote_sizes_by_nk[r_nk] = None
+            r_key = (r_nk, r_ext)
+            if r_key in eff_remote_sizes_by_nk:
+                eff_remote_sizes_by_nk[r_key] = None
             else:
-                eff_remote_sizes_by_nk[r_nk] = r_sz_val
+                eff_remote_sizes_by_nk[r_key] = r_sz_val
 
         binary_hotfix_mismatch = False
         any_matched_size_diff = False
@@ -1480,8 +1482,9 @@ class Sims4ModUpdaterAPI:
                     exp_rem_sz = eff_remote_sizes.get(up_low)
                     if exp_rem_sz is None:
                         up_nk = normalize_mod_filename_key(up_low)
-                        if up_nk:
-                            exp_rem_sz = eff_remote_sizes_by_nk.get(up_nk)
+                        up_ext = Path(up_low).suffix.lower()
+                        if up_nk and up_ext:
+                            exp_rem_sz = eff_remote_sizes_by_nk.get((up_nk, up_ext))
                     if exp_rem_sz and exp_rem_sz > 0:
                         matched_size_checks.append((up, up.stat().st_size, exp_rem_sz))
 
@@ -3322,6 +3325,40 @@ class _PyWebViewJSBridge:
                 setattr(self, method_name, method)
 
 
+def _build_inline_ui_html(ui_entry: Path) -> Optional[str]:
+    """ui/index.html에 styles.css와 app.js를 인라인 결합해 반환합니다.
+
+    로컬 HTTP 서버(127.0.0.1) 경유 시 외부 프록시/광고 차단 프로그램(예: AdGuard)이
+    HTML/JS 요청에 개입해 초기 로딩이 멈추는 문제를 원천 차단합니다.
+    """
+    try:
+        ui_dir = ui_entry.parent
+        html_text = ui_entry.read_text(encoding="utf-8")
+        css_path = ui_dir / "styles.css"
+        js_path = ui_dir / "app.js"
+        if not (css_path.exists() and js_path.exists()):
+            return None
+        css_text = css_path.read_text(encoding="utf-8").replace("</style>", "<\\/style>")
+        js_text = js_path.read_text(encoding="utf-8").replace("</script>", "<\\/script>")
+        if '<link rel="stylesheet" href="styles.css" />' not in html_text:
+            return None
+        if '<script src="app.js"></script>' not in html_text:
+            return None
+        html_text = html_text.replace(
+            '<link rel="stylesheet" href="styles.css" />',
+            f"<style>\n{css_text}\n</style>",
+            1,
+        )
+        html_text = html_text.replace(
+            '<script src="app.js"></script>',
+            f"<script>\n{js_text}\n</script>",
+            1,
+        )
+        return html_text
+    except Exception:
+        return None
+
+
 def create_app_window() -> None:
     """pywebview 기반 심즈4 모드 자동 업데이터 데스크톱 창을 생성하고 실행합니다."""
     import inspect
@@ -3338,18 +3375,40 @@ def create_app_window() -> None:
     icon_path = resolve_app_icon()
     api = Sims4ModUpdaterAPI(BASE_DIR)
     js_bridge = _PyWebViewJSBridge(api)
+    inline_html = _build_inline_ui_html(ui_entry)
 
-    window = webview.create_window(
-        title="심즈4 모드 자동 업데이터 v0.1.8.2",
-        url=str(ui_entry),
-        js_api=js_bridge,
-        width=760,
-        height=780,
-        min_size=(650, 700),
-        resizable=True,
-        background_color="#EBF5FA",
-    )
+    window_kwargs: Dict[str, Any] = {
+        "title": "심즈4 모드 자동 업데이터 v0.1.9",
+        "js_api": js_bridge,
+        "width": 760,
+        "height": 780,
+        "min_size": (650, 700),
+        "resizable": True,
+        "background_color": "#EBF5FA",
+    }
+    if inline_html:
+        window_kwargs["html"] = inline_html
+    else:
+        window_kwargs["url"] = str(ui_entry)
+
+    window = webview.create_window(**window_kwargs)
     api.set_window(window)
+
+    def _ensure_frontend_bootstrap() -> None:
+        def _delayed_trigger() -> None:
+            try:
+                window.evaluate_js(
+                    "window.Sims4UpdaterUI && window.Sims4UpdaterUI.bootstrapPywebview && window.Sims4UpdaterUI.bootstrapPywebview()"
+                )
+            except Exception:
+                pass
+
+        threading.Timer(0.6, _delayed_trigger).start()
+
+    try:
+        window.events.loaded += _ensure_frontend_bootstrap
+    except Exception:
+        pass
 
     if icon_path is not None and sys.platform == "win32":
         try:

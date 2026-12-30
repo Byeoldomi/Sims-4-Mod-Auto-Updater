@@ -298,7 +298,7 @@ class ModUpdater:
         api_url = f"https://api.github.com/repos/{repo_clean}/releases/latest"
         validate_https_url(api_url, allow_fragment=False, purpose="GitHub 원격 카탈로그 조회")
         headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Sims4ModAutoUpdater/0.1.8.2",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Sims4ModAutoUpdater/0.1.9",
             "Accept": "application/vnd.github.v3+json"
         }
         try:
@@ -365,7 +365,7 @@ class ModUpdater:
         url = "https://deaderpool-mccc.com/downloads.html"
         validate_https_url(url, allow_fragment=False, purpose="MCCC 공식 카탈로그 조회")
         headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Sims4ModAutoUpdater/0.1.8.2"
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Sims4ModAutoUpdater/0.1.9"
         }
 
         try:
@@ -1364,15 +1364,17 @@ class ModUpdater:
                 if remote_file_size > 0 and detected_leaf_low.endswith((".ts4script", ".package")):
                     remote_file_sizes.setdefault(detected_leaf_low, remote_file_size)
 
-                remote_sizes_by_nk: Dict[str, Optional[int]] = {}
+                remote_sizes_by_nk: Dict[Tuple[str, str], Optional[int]] = {}
                 for r_leaf, r_sz_val in remote_file_sizes.items():
                     r_nk = normalize_mod_filename_key(r_leaf)
-                    if not r_nk:
+                    r_ext = Path(r_leaf).suffix.lower()
+                    if not r_nk or not r_ext:
                         continue
-                    if r_nk in remote_sizes_by_nk:
-                        remote_sizes_by_nk[r_nk] = None
+                    r_key = (r_nk, r_ext)
+                    if r_key in remote_sizes_by_nk:
+                        remote_sizes_by_nk[r_key] = None
                     else:
-                        remote_sizes_by_nk[r_nk] = r_sz_val
+                        remote_sizes_by_nk[r_key] = r_sz_val
 
                 remote_sha256 = str(remote_info.get("remote_sha256") or "").strip().lower()
                 local_sha256 = ""
@@ -1406,8 +1408,9 @@ class ModUpdater:
                             exp_rem_sz = remote_file_sizes.get(lp_low)
                             if exp_rem_sz is None:
                                 lp_nk = normalize_mod_filename_key(lp_low)
-                                if lp_nk:
-                                    exp_rem_sz = remote_sizes_by_nk.get(lp_nk)
+                                lp_ext = Path(lp_low).suffix.lower()
+                                if lp_nk and lp_ext:
+                                    exp_rem_sz = remote_sizes_by_nk.get((lp_nk, lp_ext))
                             if exp_rem_sz and exp_rem_sz > 0 and lp_sz != exp_rem_sz:
                                 has_matched_size_diff = True
 
@@ -1478,7 +1481,11 @@ class ModUpdater:
                                                 remote_sha256 = str(cand_remote_sha).strip().lower()
                                                 if local_sha256 == remote_sha256:
                                                     sha256_verified_latest = True
-                                        if not remote_file_size and int(probe_res.get("file_size") or 0) > 0:
+                                        if (
+                                            not remote_file_size
+                                            and not probe_res.get("is_archive")
+                                            and int(probe_res.get("file_size") or 0) > 0
+                                        ):
                                             remote_file_size = int(probe_res["file_size"])
                     except OSError:
                         pass
@@ -2010,7 +2017,7 @@ class ModUpdater:
         )
         same_or_archive_asset = (
             not asset_leaf_pre
-            or asset_leaf_pre.lower().endswith(".zip")
+            or asset_leaf_pre.lower().endswith((".zip", ".rar", ".7z"))
             or (
                 selected_file_path is not None
                 and (
@@ -3241,14 +3248,24 @@ class ModUpdater:
                 names_to_pin.append(original_local_name)
             pin_asset_name = str(update_info.get("asset_name") or "").strip()
             pin_rem_sha = str(update_info.get("remote_sha256") or "").strip().lower()
+            installed_sha_by_name: Dict[str, str] = {}
+            for ip in installed_paths:
+                try:
+                    if ip.exists() and ip.is_file():
+                        ip_sha = get_cached_file_sha256(ip)
+                        if ip_sha:
+                            installed_sha_by_name[ip.name.lower()] = ip_sha
+                except OSError:
+                    continue
             for pin_fn in names_to_pin:
+                resolved_rem_sha = installed_sha_by_name.get(pin_fn.lower()) or pin_rem_sha
                 self.pin_verified_url(
                     mod,
                     verified_page,
                     mod["current_version"],
                     local_file_name=pin_fn,
                     asset_name=pin_asset_name,
-                    remote_sha256=pin_rem_sha,
+                    remote_sha256=resolved_rem_sha,
                 )
 
         return installed_names

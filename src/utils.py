@@ -491,6 +491,7 @@ def validate_archive_entries_via_tar(archive_path: Path, temp_extract_dir: Path)
     proc = subprocess.run(
         [tar_exe, "-tf", str(archive_path)],
         check=False,
+        stdin=subprocess.DEVNULL,
         capture_output=True,
         timeout=60,
         creationflags=creationflags,
@@ -1156,6 +1157,105 @@ def extract_zip_member_sha256_map(
     return member_hashes
 
 
+def extract_archive_member_sha256_map(
+    archive_path: Path,
+    check_base_dir: Optional[Path] = None,
+) -> Dict[str, str]:
+    """RAR / 7Z 등 bsdtar로 처리되는 아카이브 내부의 허용된 심즈4 모드 파일(.package, .ts4script)을
+    사전 헤더 검증 후 임시 격리 폴더에 추출하여 `{파일명_소문자: sha256_hex}` 매핑을 반환합니다.
+    """
+    if not archive_path.exists() or not archive_path.is_file():
+        return {}
+
+    stage_parent = (check_base_dir or archive_path.parent).resolve()
+    stage_parent.mkdir(parents=True, exist_ok=True)
+    tmp_ext_path = Path(
+        tempfile.mkdtemp(prefix="s4mu_tar_hash_", dir=str(stage_parent))
+    ).resolve()
+
+    try:
+        validate_archive_entries_via_tar(archive_path, tmp_ext_path)
+
+        tar_exe = _resolve_system_tar_executable()
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+        proc = subprocess.run(
+            [tar_exe, "-xf", str(archive_path), "-C", str(tmp_ext_path)],
+            check=False,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=60,
+            creationflags=creationflags,
+        )
+        if proc.returncode != 0:
+            return {}
+
+        member_hashes: Dict[str, str] = {}
+        total_read = 0
+        for f in tmp_ext_path.rglob("*"):
+            if f.is_symlink():
+                _abort_and_purge_unsafe_archive(
+                    archive_path=archive_path,
+                    temp_extract_dir=tmp_ext_path,
+                    offending_entry=str(f),
+                    reason="해시 검증 임시 폴더 내부에서 심볼릭 링크(Symlink)가 감지되었습니다.",
+                )
+            if not is_safe_subpath(f, tmp_ext_path):
+                _abort_and_purge_unsafe_archive(
+                    archive_path=archive_path,
+                    temp_extract_dir=tmp_ext_path,
+                    offending_entry=str(f),
+                    reason="해시 검증 추출 엔트리가 임시 작업 폴더 바깥을 가리킵니다.",
+                )
+            if not f.is_file():
+                continue
+
+            bad_ext = inspect_dangerous_extension(f.name)
+            if bad_ext is not None:
+                _abort_and_purge_unsafe_archive(
+                    archive_path=archive_path,
+                    temp_extract_dir=tmp_ext_path,
+                    offending_entry=f.name,
+                    reason=f"해시 검증 중 위험 확장자('{bad_ext}') 파일이 감지되었습니다.",
+                    is_dangerous_ext=True,
+                )
+
+            leaf = _normalize_leaf_filename(f.name)
+            if not leaf or leaf.lower() == "resource.cfg":
+                continue
+            if Path(leaf).suffix.lower() not in ALLOWED_MOD_WHITELIST_EXTENSIONS:
+                continue
+
+            with open(f, "rb") as fp:
+                magic = fp.read(4)
+                if magic.startswith(b"MZ"):
+                    _abort_and_purge_unsafe_archive(
+                        archive_path=archive_path,
+                        temp_extract_dir=tmp_ext_path,
+                        offending_entry=f.name,
+                        reason="해시 검증 중 허용 확장자로 위장된 Windows 실행 파일(PE MZ 헤더)이 감지되었습니다.",
+                        is_dangerous_ext=True,
+                    )
+                fp.seek(0)
+                sha = hashlib.sha256()
+                while chunk := fp.read(8192):
+                    total_read += len(chunk)
+                    if total_read > MAX_ZIP_TOTAL_UNCOMPRESSED_BYTES:
+                        raise ZipSlipSecurityError(
+                            "[보안 차단] 해시 검증 중 압축 해제 누적 용량이 허용 한도를 초과했습니다."
+                        )
+                    sha.update(chunk)
+
+            digest = sha.hexdigest().lower()
+            member_hashes[leaf.lower()] = digest
+            norm_key = normalize_mod_filename_key(leaf)
+            if norm_key and norm_key not in member_hashes:
+                member_hashes[norm_key] = digest
+
+        return member_hashes
+    finally:
+        safe_remove(tmp_ext_path)
+
+
 def probe_remote_mod_hashes(
     download_url: str,
     *,
@@ -1227,6 +1327,7 @@ def probe_remote_mod_hashes(
 
             member_hashes: Dict[str, str] = {}
             matched_file_sha256 = ""
+            is_archive_bundle = False
 
             if head.startswith(b"DBPF"):
                 matched_file_sha256 = archive_sha256
@@ -1244,7 +1345,8 @@ def probe_remote_mod_hashes(
                         and _normalize_leaf_filename(zi.filename).lower() != "resource.cfg"
                         for zi in zf.infolist()
                     )
-                if has_nested_mod and suffix != ".ts4script":
+                if has_nested_mod:
+                    is_archive_bundle = True
                     member_hashes = extract_zip_member_sha256_map(probe_path, check_base_dir=tmp_dir)
                     exp_low = _normalize_leaf_filename(expected_file_name or "").lower()
                     exp_nk = normalize_mod_filename_key(expected_file_name or "")
@@ -1252,7 +1354,7 @@ def probe_remote_mod_hashes(
                         matched_file_sha256 = member_hashes[exp_low]
                     elif exp_nk and exp_nk in member_hashes:
                         matched_file_sha256 = member_hashes[exp_nk]
-                    elif len(member_hashes) == 1:
+                    elif len(set(member_hashes.values())) == 1:
                         matched_file_sha256 = next(iter(member_hashes.values()))
                 else:
                     validate_zip_entries(probe_path, tmp_dir)
@@ -1260,6 +1362,19 @@ def probe_remote_mod_hashes(
                     leaf_low = _normalize_leaf_filename(probe_path.name).lower()
                     if leaf_low:
                         member_hashes[leaf_low] = archive_sha256
+            elif head.startswith((b"Rar!\x1a\x07", b"7z\xbc\xaf\x27\x1c")) or suffix in (".rar", ".7z"):
+                is_archive_bundle = True
+                member_hashes = extract_archive_member_sha256_map(probe_path, check_base_dir=tmp_dir)
+                exp_low = _normalize_leaf_filename(expected_file_name or "").lower()
+                exp_nk = normalize_mod_filename_key(expected_file_name or "")
+                if exp_low and exp_low in member_hashes:
+                    matched_file_sha256 = member_hashes[exp_low]
+                elif exp_nk and exp_nk in member_hashes:
+                    matched_file_sha256 = member_hashes[exp_nk]
+                elif len(set(member_hashes.values())) == 1:
+                    matched_file_sha256 = next(iter(member_hashes.values()))
+                else:
+                    matched_file_sha256 = archive_sha256
             else:
                 matched_file_sha256 = archive_sha256
 
@@ -1268,6 +1383,7 @@ def probe_remote_mod_hashes(
                 "file_sha256": matched_file_sha256,
                 "archive_sha256": archive_sha256,
                 "member_hashes": member_hashes,
+                "is_archive": is_archive_bundle,
                 "file_size": file_size,
                 "file_name": probe_path.name,
                 "error": "",
@@ -2574,6 +2690,7 @@ def extract_zip(
         subprocess.run(
             [tar_exe, "-xf", str(zip_path), "-C", str(tmp_ext_path)],
             check=True,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             timeout=120,
             creationflags=creationflags,

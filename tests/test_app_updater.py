@@ -630,7 +630,7 @@ def _case_update_tab_ui_shows_release_log_button_and_hides_inline_notes(_tmp_pat
 
     assert "detailLines.push(String(res.release_notes)" not in app_js
     assert "open_app_release_page" in app_js
-    assert "v0.1.8.2" in index_html
+    assert "v0.1.9" in index_html
 
 
 class AppUpdaterUnittestBridge(unittest.TestCase):
