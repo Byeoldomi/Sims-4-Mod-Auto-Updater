@@ -52,7 +52,7 @@ from src.utils import (
 )
 
 APP_NAME = "심즈4 모드 자동 업데이터"
-APP_VERSION = "0.1.8.2"
+APP_VERSION = "0.1.9"
 APP_PLATFORM = "Windows 데스크톱 앱"
 APP_DESCRIPTION = "심즈 4 모드 버전 조회 · 백업 · 자동 업데이트"
 APP_CHANNEL = "GitHub Releases 공식 배포"

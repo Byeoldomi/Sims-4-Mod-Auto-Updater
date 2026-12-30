@@ -1,5 +1,5 @@
 /**
- * Sims 4 Mod Auto Updater v0.1.8.2 - Web UI & pywebview Bridge Controller
+ * Sims 4 Mod Auto Updater v0.1.9 - Web UI & pywebview Bridge Controller
  */
 
 const DEFAULT_MODS = [];
@@ -42,7 +42,25 @@ const SIMS4_QUOTES = {
   ],
 };
 
-document.addEventListener('DOMContentLoaded', () => {
+const initSims4UpdaterApp = () => {
+  if (window.__sims4UpdaterAppInitialized) return;
+  window.__sims4UpdaterAppInitialized = true;
+
+  // 외부 웹폰트(Pretendard, NanumSquareRound)를 초기 렌더링/브리지 로딩 이후 비차단으로 로드
+  const loadWebFontsAsync = () => {
+    const fontUrls = [
+      'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css',
+      'https://hangeul.pstatic.net/hangeul_static/css/nanum-square-round.css',
+    ];
+    for (const href of fontUrls) {
+      if (document.querySelector(`link[href="${href}"]`)) continue;
+      const linkEl = document.createElement('link');
+      linkEl.rel = 'stylesheet';
+      linkEl.href = href;
+      document.head.appendChild(linkEl);
+    }
+  };
+  setTimeout(loadWebFontsAsync, 300);
   const appContainer = document.getElementById('app-container');
   const modListLabel = document.getElementById('mod-list-label');
   const modListWrapper = document.getElementById('mod-list-wrapper');
@@ -1884,12 +1902,12 @@ document.addEventListener('DOMContentLoaded', () => {
   // ========================================================================
   const normalizeAppVersionLabel = (rawVersion) => {
     const cleaned = String(rawVersion || '').trim();
-    if (!cleaned) return 'v0.1.8.2';
+    if (!cleaned) return 'v0.1.9';
     return /^v/i.test(cleaned) ? `v${cleaned.slice(1)}` : `v${cleaned}`;
   };
 
   const detectedHeaderVersion = normalizeAppVersionLabel(
-    appVersionBadgeEl ? appVersionBadgeEl.textContent : 'v0.1.8.2'
+    appVersionBadgeEl ? appVersionBadgeEl.textContent : 'v0.1.9'
   );
 
   let appMetaState = {
@@ -2330,6 +2348,30 @@ document.addEventListener('DOMContentLoaded', () => {
   let hasBootstrapped = false;
   let pywebviewPollId = null;
 
+  const callInitialStateWithTimeout = (timeoutMs = 12000) =>
+    new Promise((resolve, reject) => {
+      let settled = false;
+      const timerId = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        reject(new Error(`초기 상태 응답 시간 초과 (${Math.round(timeoutMs / 1000)}초)`));
+      }, timeoutMs);
+      Promise.resolve()
+        .then(() => window.pywebview.api.get_initial_state())
+        .then((res) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timerId);
+          resolve(res);
+        })
+        .catch((err) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timerId);
+          reject(err);
+        });
+    });
+
   const bootstrapPywebview = async () => {
     if (hasBootstrapped || !hasPywebview()) return;
     hasBootstrapped = true;
@@ -2340,7 +2382,25 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const initToken = ++activeScanToken;
     try {
-      const state = await window.pywebview.api.get_initial_state();
+      let state = null;
+      let lastInitErr = null;
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        try {
+          state = await callInitialStateWithTimeout(12000);
+          lastInitErr = null;
+          break;
+        } catch (attemptErr) {
+          lastInitErr = attemptErr;
+          if (initToken !== activeScanToken) return;
+          if (attempt < 3) {
+            setLog(`폴더 경로 응답이 지연되어 다시 불러오는 중... (${attempt}/2)`);
+            await new Promise((r) => setTimeout(r, 400));
+          }
+        }
+      }
+      if (lastInitErr) {
+        throw lastInitErr;
+      }
       if (initToken !== activeScanToken) {
         return;
       }
@@ -2426,6 +2486,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } catch (err) {
       if (initToken !== activeScanToken) return;
+      hasBootstrapped = false;
       isInitializing = false;
       if (modFolderPath && modFolderPath.textContent.includes('확인 중')) {
         modFolderPath.textContent = '폴더 경로 불러오기 실패 ([폴더 변경] 또는 [새로고침]을 시도해 주세요)';
@@ -2437,28 +2498,44 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
+  const scheduleBootstrap = (delayMs = 150) => {
+    setTimeout(() => {
+      if (!hasBootstrapped && hasPywebview()) {
+        bootstrapPywebview();
+      }
+    }, delayMs);
+  };
+
   const onPywebviewReady = () => {
     if (hasPywebview()) {
       window.removeEventListener('pywebviewready', onPywebviewReady);
-      bootstrapPywebview();
+      scheduleBootstrap(150);
     }
   };
 
   if (hasPywebview()) {
-    bootstrapPywebview();
+    scheduleBootstrap(150);
   } else {
     window.addEventListener('pywebviewready', onPywebviewReady);
     let pollElapsedMs = 0;
+    const pollStepMs = 200;
     pywebviewPollId = setInterval(() => {
-      pollElapsedMs += 100;
+      pollElapsedMs += pollStepMs;
       if (hasPywebview()) {
         window.removeEventListener('pywebviewready', onPywebviewReady);
-        bootstrapPywebview();
-      } else if (pollElapsedMs >= 15000) {
+        scheduleBootstrap(150);
+      } else if (pollElapsedMs === 15000 && !hasBootstrapped) {
+        setLog('브리지 연결을 기다리고 있습니다... 잠시만 기다려 주세요.');
+      } else if (pollElapsedMs >= 60000) {
         clearInterval(pywebviewPollId);
         pywebviewPollId = null;
+        if (!hasBootstrapped) {
+          isInitializing = false;
+          setLog('백엔드 브리지 연결이 지연되고 있습니다. 프로그램을 다시 실행하거나 [새로고침]을 눌러 주세요.');
+          setLoading(false, '', { doneQuote: SIMS4_QUOTES.error[0], tone: 'error' });
+        }
       }
-    }, 100);
+    }, pollStepMs);
   }
 
   const onBackendProgress = (payload) => {
@@ -2544,6 +2621,7 @@ document.addEventListener('DOMContentLoaded', () => {
     syncSelectionState,
     setFilter,
     setLoading,
+    bootstrapPywebview,
     onBackendProgress,
     onAppUpdateProgress,
     openSettingsModal,
@@ -2555,4 +2633,10 @@ document.addEventListener('DOMContentLoaded', () => {
     applyAppUpdate,
     openAppReleaseLog,
   };
-});
+};
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initSims4UpdaterApp, { once: true });
+} else {
+  initSims4UpdaterApp();
+}

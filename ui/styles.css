@@ -1,8 +1,7 @@
-@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.min.css");
-@import url("https://hangeul.pstatic.net/hangeul_static/css/nanum-square-round.css");
+/* 웹폰트(Pretendard, NanumSquareRound)는 앱 초기 로딩 차단을 방지하기 위해 index.html에서 비차단(non-blocking)으로 로드합니다. */
 
 /* ==========================================================================
-   Sims 4 Mod Auto Updater v0.1.8.2 - The Sims 4 Homage Design System
+   Sims 4 Mod Auto Updater v0.1.9 - The Sims 4 Homage Design System
    - 밝고 쾌활하며 아기자기한 캐주얼 시뮬레이션 게임 UI
    - 플럼밥 그린 / 영감 블루 / 불편 오렌지 / 분노 레드 무드렛 컬러 시스템
    ========================================================================== */
