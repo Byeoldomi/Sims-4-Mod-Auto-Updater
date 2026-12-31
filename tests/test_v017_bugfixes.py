@@ -599,14 +599,20 @@ class SecurityAndVersionTests(unittest.TestCase):
             ("!WAMTIK-V98R-alpha.package", "V98R-alpha", "!WAMTIK-V99B1", "V99B1"),
             ("!WAMTIK-V99B1-FF.package", "V99B1", "!WAMTIK-V99B1-FF", "V99B1"),
             ("!WAMTIK-V99B1.package", "V99B1", "!WAMTIK-V99B1", "V99B1"),
+            ("!WAMTIK-V99B2-FF.package", "V99B2", "!WAMTIK-V99B2-FF", "V99B2"),
+            ("!WAMTIK-V99B2.package", "V99B2", "!WAMTIK-V99B2", "V99B2"),
             ("_WAMTIK-V98-alpha-FF.package", "V98-alpha", "_WAMTIK-V99P1-FF", "V99P1"),
             ("_WAMTIK-V98-alpha.package", "V98-alpha", "_WAMTIK-V99P1", "V99P1"),
             ("_WAMTIK-V99P1-FF.package", "V99P1", "_WAMTIK-V99P1-FF", "V99P1"),
             ("_WAMTIK-V99P1.package", "V99P1", "_WAMTIK-V99P1", "V99P1"),
+            ("_WAMTIK-V99P2-FF.package", "V99P2", "_WAMTIK-V99P2-FF", "V99P2"),
+            ("_WAMTIK-V99P2.package", "V99P2", "_WAMTIK-V99P2", "V99P2"),
             ("!WAMTIK-V99G0a-FF.package", "V99G0a", "!WAMTIK-V99G1-FF", "V99G1"),
             ("!WAMTIK-V99G0a.package", "V99G0a", "!WAMTIK-V99G1", "V99G1"),
             ("!WAMTIK-V99G1-FF.package", "V99G1", "!WAMTIK-V99G1-FF", "V99G1"),
             ("!WAMTIK-V99G1.package", "V99G1", "!WAMTIK-V99G1", "V99G1"),
+            ("!WAMTIK-V99G2-FF.package", "V99G2", "!WAMTIK-V99G2-FF", "V99G2"),
+            ("!WAMTIK-V99G2.package", "V99G2", "!WAMTIK-V99G2", "V99G2"),
         ]
         for filename, expected_fn_ver, expected_cat_name, expected_cat_ver in cases:
             self.assertEqual(extract_version_from_filename(filename), expected_fn_ver, msg=filename)
@@ -614,6 +620,81 @@ class SecurityAndVersionTests(unittest.TestCase):
             self.assertIsNotNone(cat_hit, msg=filename)
             self.assertEqual(cat_hit["matched_catalog"], expected_cat_name)
             self.assertEqual(cat_hit["version"], expected_cat_ver)
+
+    def test_barambyul_public_red_release_uses_its_patreon_post(self):
+        patreon_post = "https://www.patreon.com/wwindystarZIMS/posts/tonghabhangeulhw-58263282"
+        updater = ModUpdater(ROOT_DIR, ROOT_DIR / "mods_manifest.json")
+        for filename in ("!WAMTIK-V98Rb.package", "!WAMTIK-V98Rb-FF.package"):
+            with self.subTest(filename=filename):
+                with patch("src.finder.inspect_remote_mod_page", return_value=None) as inspect_page:
+                    result = updater.check_barambyul_update("v98Rb", filename)
+                inspect_page.assert_called_once_with(patreon_post, target_mod_name=filename)
+                self.assertEqual(result["latest_version"], "V98Rb")
+                self.assertEqual(result["page_url"], patreon_post)
+                self.assertTrue(result["requires_browser"])
+                self.assertFalse(result["is_early_access"])
+                self.assertFalse(result["has_update"])
+
+                remote = {"status": "free_direct", "download_url": "https://example.org/translation.zip"}
+                with patch("src.finder.inspect_remote_mod_page", return_value=remote):
+                    result = updater.check_barambyul_update("V97.9R", filename)
+                self.assertEqual(result["page_url"], patreon_post)
+                self.assertEqual(result["download_url"], remote["download_url"])
+                self.assertTrue(result["has_update"])
+                self.assertFalse(result["requires_browser"])
+
+    def test_barambyul_public_standard_release_uses_its_naver_post(self):
+        naver_post = "https://blog.naver.com/wwwindystar/220460594769"
+        updater = ModUpdater(ROOT_DIR, ROOT_DIR / "mods_manifest.json")
+        for suffix in ("", "-FF"):
+            with self.subTest(suffix=suffix):
+                latest_filename = f"!WAMTIK-V98b{suffix}.package"
+                self.assertEqual(check_known_catalog(latest_filename)["version"], "V98b")
+                with patch("src.finder.inspect_remote_mod_page", return_value=None) as inspect_page:
+                    result = updater.check_barambyul_update("v98a", f"!WAMTIK-V98a{suffix}.package")
+                    self.assertTrue(result["has_update"])
+                    self.assertEqual(result["latest_version"], "V98b")
+                    self.assertEqual(result["page_url"], naver_post)
+                    self.assertTrue(result["requires_browser"])
+                    current = updater.check_barambyul_update("v98b", latest_filename)
+                    self.assertFalse(current["has_update"])
+                inspect_page.assert_called_with(naver_post, target_mod_name=latest_filename)
+
+    def test_barambyul_early_access_uses_link_for_reported_version(self):
+        updater = ModUpdater(ROOT_DIR, ROOT_DIR / "mods_manifest.json")
+        releases = (
+            ("G", "!", "https://www.patreon.com/wwindystarZIMS/posts/tonghabhangeulhw-6934708"),
+            ("B", "!", "https://www.patreon.com/wwindystarZIMS/posts/tonghabhangeulhw-69805432"),
+            ("P", "_", "https://www.postype.com/@wwwindystar/post/9789832"),
+        )
+        for channel, prefix, registered_page in releases:
+            with self.subTest(channel=channel):
+                old_version = f"V99{channel}1"
+                registered_version = f"V99{channel}2"
+                new_version = f"V99{channel}3"
+                installed_filename = f"{prefix}WAMTIK-{registered_version}.package"
+                old_listing = _FakeHttpResponse(text=f'<a href="/@wwwindystar/post/1">통합한글화모음 {old_version}</a>')
+                with patch("src.finder._cached_safe_https_get", return_value=old_listing):
+                    update = updater.check_barambyul_update(old_version, f"{prefix}WAMTIK-{old_version}-FF.package")
+                    self.assertTrue(update["has_update"])
+                    self.assertTrue(update["requires_browser"])
+                    self.assertEqual(update["latest_version"], registered_version)
+                    self.assertEqual(update["asset_name"], f"{prefix}WAMTIK-{registered_version}-FF.package")
+                    self.assertEqual(update["page_url"], registered_page)
+                    self.assertEqual(update["download_url"], registered_page)
+                    installed = updater.check_barambyul_update(registered_version.lower(), installed_filename)
+                    self.assertFalse(installed["has_update"])
+
+                new_listing = _FakeHttpResponse(text=f'<a href="/@wwwindystar/post/2">통합한글화모음 {new_version}</a>')
+                with patch("src.finder._cached_safe_https_get", return_value=new_listing):
+                    update = updater.check_barambyul_update(registered_version, installed_filename)
+                    self.assertEqual(update["latest_version"], new_version)
+                    self.assertEqual(update["page_url"], "https://www.postype.com/@wwwindystar/post/2")
+
+    def test_barambyul_pure_release_display_name(self):
+        for name in ("_WAMTIK-V99P1.package", "_WAMTIK-V99P2.package", "한글화 모드 정식버전 순한맛"):
+            with self.subTest(name=name):
+                self.assertEqual(check_known_catalog(name)["mod_title"], "바람별 한글화 모드 순결버전")
 
     def test_twister_optional_addons_selective_download(self):
         cat_hit = check_known_catalog("[UTOPYA] Twister Mod 0.2.3.package")

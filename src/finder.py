@@ -554,7 +554,7 @@ KNOWN_CATALOG = [
         "creator": "LittleMsSam",
         "mod_title": "RSM - Food & Drinks As Clutter",
         "override_mod_title": True,
-        "version": "2026.09.19",
+        "version": "2026.12.20",
         "links": [
             ("CurseForge (공식)", "RSM - Food & Drinks As Clutter | LittleMsSam", "https://www.curseforge.com/sims4/mods/rsm-food-drinks-as-clutter")
         ]
@@ -1508,7 +1508,7 @@ KNOWN_CATALOG = [
         "creator": "simkatu",
         "mod_title": "Group Announcements",
         "override_mod_title": True,
-        "version": "2026.07.31",
+        "version": "2026.12.05",
         "links": [
             ("Patreon (공식)", "group announcements | simkatu", "https://www.patreon.com/simkatu/posts/group-165200366"),
             ("Patreon 채널", "simkatu Official Patreon", "https://www.patreon.com/simkatu")
@@ -2098,18 +2098,19 @@ KNOWN_CATALOG = [
             },
         ],
         "links": [
-            ("제작자 공식 사이트", "S4m AI Chat BYOK 공식 배포 페이지", "https://s4m-byok.prmptplus.chatgpt.site/")
+            ("제작자 공식 사이트", "S4m AI Chat BYOK 공식 배포 페이지", "https://s4m-byok.prmptplus.chatgpt.site/"),
+            ("디시인사이드", "Sims 4 AI Chat BYOK Addon v2.9.4 | lvl2032", "https://gall.dcinside.com/mgallery/board/view/?id=sims&no=281508"),
         ]
     },
     {
         "keywords": ["sims4_ai_chat.ts4script", "sims4_ai_chat", "sims 4 ai chat", "sims4aichat", "mod ai chat"],
         "name": "Sims 4 AI Chat",
-        "creator": "VirtualConsciousnessLabs",
+        "creator": "Virtual Consciousness Labs",
         "mod_title": "Sims 4 AI Chat",
         "version": "2.7.0",
         "links": [
-            ("Patreon (공식)", "Sims 4 AI Chat v2.9.0 | Virtual Consciousness Labs", "https://www.patreon.com/VirtualConsciousnessLabs/posts/sims-4-ai-chat-9-178225485"),
-            ("제작자 공식 사이트", "Sims 4 AI Chat v2.9.0 | Virtual Consciousness Labs", "https://sims4ai.virtualconscious.com/#install"),
+            ("Patreon (공식)", "Sims 4 AI Chat v2.9.4 | Virtual Consciousness Labs", "https://www.patreon.com/VirtualConsciousnessLabs/posts/sims-4-ai-chat-9-178225485"),
+            ("제작자 공식 사이트", "Sims 4 AI Chat | Virtual Consciousness Labs", "https://sims4ai.virtualconscious.com/#install"),
             ("Patreon 채널", "Virtual Consciousness Labs Official Patreon", "https://www.patreon.com/VirtualConsciousnessLabs"),
         ]
     },
@@ -2162,9 +2163,9 @@ KNOWN_CATALOG = [
         "name": "Cumshine",
         "creator": "Spent",
         "mod_title": "Cumshine",
-        "version": "2026.10.23",
+        "version": "2026.12.23",
         "links": [
-            ("Wicked.cc (공식)", "Cumshine - WickedCC | Spent", "https://wicked.cc/mods/spent/cumshine/"),
+            ("Wicked.cc (공식)", "Cumshine (2026.12.23) | Spent", "https://wicked.cc/mods/spent/cumshine/"),
             ("Patreon 채널", "Spent Official Patreon", "https://www.patreon.com/Spent")
         ]
     },
@@ -2597,7 +2598,7 @@ KNOWN_CATALOG = [
         "creator": "Down-In-Simsland",
         "mod_title": "Do it Yourself - Core Mod",
         "override_mod_title": True,
-        "version": "2025.02.27",
+        "version": "2025.02.26",
         "links": [
             ("SimFileShare", "DISL_DIY_Core | Down-In-Simsland", "https://www.simfileshare.net/download/5194803/"),
             ("Tumblr (공식)", "Do it Yourself | Down-In-Simsland", "https://down-in-simsland.tumblr.com/post/769961661885038592/do-it-yourself"),
@@ -2691,7 +2692,7 @@ KNOWN_CATALOG = [
         "creator": "Kuttoe",
         "mod_title": "Home Regions",
         "override_mod_title": True,
-        "version": "2026.11.21",
+        "version": "2026.12.19",
         "links": [
             ("Itch.io (공식)", "Home Regions | Kuttoe", "https://kuttoe.itch.io/keep-sims-in-home-region"),
             ("Itch.io 채널", "Kuttoe Official Itch.io", "https://kuttoe.itch.io/"),
@@ -3309,7 +3310,7 @@ KNOWN_CATALOG = [
         "name": "Child Birth",
         "creator": "Pandasama",
         "mod_title": "Child Birth",
-        "version": "1.98",
+        "version": "1.983",
         "links": [
             ("Pandasama Official (공식)", "Child Birth Mod | Pandasama", "https://www.pandasama.com/child-birth-mod/#downloads")
         ]
@@ -3508,9 +3509,9 @@ KNOWN_CATALOG = [
         "creator": "바람별",
         "mod_title": "파이 메뉴 정렬 모드",
         "override_mod_title": True,
-        "version": "",
+        "version": "21.3",
         "links": [
-            ("네이버 블로그 (무료)", "V21.1 파이 메뉴 정렬 모드 | 바람별", "https://blog.naver.com/wwwindystar/222905723480")
+            ("네이버 블로그 (무료)", "V21.3 파이 메뉴 정렬 모드 | 바람별", "https://blog.naver.com/wwwindystar/222905723480")
         ]
     },
     {
@@ -3530,13 +3531,35 @@ KNOWN_CATALOG = [
         ]
     },
     {
+        "keywords": ["wamtik-v99p2-ff"],
+        "name": "_WAMTIK-V99P2-FF",
+        "creator": "바람별",
+        "mod_title": "바람별 한글화 모드 순결버전 (성씨-이름 FF)",
+        "version": "V99P2",
+        "is_early_access": True,
+        "links": [
+            ("Postype (후원자 전용)", "통합한글화모음 V99P2 순결버전 | 바람별", "https://www.postype.com/@wwwindystar/post/9789832"),
+        ],
+    },
+    {
+        "keywords": ["wamtik-v99p2", "한글화 모드 순결버전", "한글화 모드 순한맛", "한글화 모드 정식버전 순한맛"],
+        "name": "_WAMTIK-V99P2",
+        "creator": "바람별",
+        "mod_title": "바람별 한글화 모드 순결버전",
+        "version": "V99P2",
+        "is_early_access": True,
+        "links": [
+            ("Postype (후원자 전용)", "통합한글화모음 V99P2 순결버전 | 바람별", "https://www.postype.com/@wwwindystar/post/9789832"),
+        ],
+    },
+    {
         "keywords": ["_wamtik-v99p1-ff", "!wamtik-v99p1-ff", "wamtik-v99p1-ff", "_wamtik-v98-alpha-ff", "!wamtik-v98-alpha-ff", "wamtik-v98-alpha-ff", "_wamtik-v98p8-ff", "!wamtik-v98p8-ff", "wamtik-v98p8-ff"],
         "name": "_WAMTIK-V99P1-FF",
         "creator": "바람별",
-        "mod_title": "바람별 한글화 모드 순한맛 (성씨-이름 FF)",
+        "mod_title": "바람별 한글화 모드 순결버전 (성씨-이름 FF)",
         "version": "V99P1",
         "is_early_access": True,
-        "release_notes": "바람별 한글화 모드 순한맛(순결버전) · 풀네임 성씨-이름(FF) 표시 버전 (후원자 전용 · 수동 다운로드 안내)",
+        "release_notes": "바람별 한글화 모드 순결버전 · 풀네임 성씨-이름(FF) 표시 버전 (후원자 전용 · 수동 다운로드 안내)",
         "links": [
             ("Postype", "통합한글화모음 V99P1 순결버전 (Postype)", "https://www.postype.com/@wwwindystar/post/9789832"),
             ("Patreon (후원자 전용)", "바람별 ZIMS 통합 한글화 (Patreon)", "https://www.patreon.com/cw/wwindystarZIMS"),
@@ -3547,15 +3570,37 @@ KNOWN_CATALOG = [
         "keywords": ["_wamtik-v99p1", "!wamtik-v99p1", "wamtik-v99p1", "_wamtik-v98-alpha", "!wamtik-v98-alpha", "wamtik-v98-alpha", "_wamtik-v98p8", "!wamtik-v98p8", "wamtik-v98p8"],
         "name": "_WAMTIK-V99P1",
         "creator": "바람별",
-        "mod_title": "바람별 한글화 모드 순한맛",
+        "mod_title": "바람별 한글화 모드 순결버전",
         "version": "V99P1",
         "is_early_access": True,
-        "release_notes": "바람별 한글화 모드 순한맛(순결버전) · 기본 이름 표시 버전 (후원자 전용 · 수동 다운로드 안내)",
+        "release_notes": "바람별 한글화 모드 순결버전 · 기본 이름 표시 버전 (후원자 전용 · 수동 다운로드 안내)",
         "links": [
             ("Postype", "통합한글화모음 V99P1 순결버전 (Postype)", "https://www.postype.com/@wwwindystar/post/9789832"),
             ("Patreon (후원자 전용)", "바람별 ZIMS 통합 한글화 (Patreon)", "https://www.patreon.com/cw/wwindystarZIMS"),
             ("네이버 블로그", "바람별의 심즈 4 네이버 블로그", "https://blog.naver.com/wwwindystar")
         ]
+    },
+    {
+        "keywords": ["wamtik-v99b2-ff"],
+        "name": "!WAMTIK-V99B2-FF",
+        "creator": "바람별",
+        "mod_title": "바람별 한글화 모드 베타버전 빨간맛 (성씨-이름 FF)",
+        "version": "V99B2",
+        "is_early_access": True,
+        "links": [
+            ("Patreon (후원자 전용)", "통합한글화모음 V99B2 | 바람별 ZIMS", "https://www.patreon.com/wwindystarZIMS/posts/tonghabhangeulhw-69805432"),
+        ],
+    },
+    {
+        "keywords": ["wamtik-v99b2", "한글화 모드 베타버전 빨간맛"],
+        "name": "!WAMTIK-V99B2",
+        "creator": "바람별",
+        "mod_title": "바람별 한글화 모드 베타버전 빨간맛",
+        "version": "V99B2",
+        "is_early_access": True,
+        "links": [
+            ("Patreon (후원자 전용)", "통합한글화모음 V99B2 | 바람별 ZIMS", "https://www.patreon.com/wwindystarZIMS/posts/tonghabhangeulhw-69805432"),
+        ],
     },
     {
         "keywords": ["!wamtik-v99b1-ff", "_wamtik-v99b1-ff", "wamtik-v99b1-ff", "!wamtik-v98r-alpha-ff", "_wamtik-v98r-alpha-ff", "wamtik-v98r-alpha-ff", "!wamtik-v98b8-ff", "_wamtik-v98b8-ff", "wamtik-v98b8-ff"],
@@ -3599,7 +3644,7 @@ KNOWN_CATALOG = [
         ]
     },
     {
-        "keywords": ["!wamtik-v98rb", "_wamtik-v98rb", "wamtik-v98rb", "!wamtik-v97.9r", "_wamtik-v97.9r", "wamtik-v97.9r", "!wamtik-v97.8r", "_wamtik-v97.8r", "wamtik-v97.8r"],
+        "keywords": ["!wamtik-v98rb", "_wamtik-v98rb", "wamtik-v98rb", "!wamtik-v97.9r", "_wamtik-v97.9r", "wamtik-v97.9r", "!wamtik-v97.8r", "_wamtik-v97.8r", "wamtik-v97.8r", "한글화 모드 정식버전 빨간맛"],
         "name": "!WAMTIK-V98Rb",
         "creator": "바람별",
         "mod_title": "바람별 공식 한글화 모드 빨간맛",
@@ -3610,6 +3655,26 @@ KNOWN_CATALOG = [
             ("Postype", "바람별의 포스타입 (Postype)", "https://www.postype.com/@wwwindystar"),
             ("네이버 블로그", "바람별의 심즈 4 네이버 블로그", "https://blog.naver.com/wwwindystar")
         ]
+    },
+    {
+        "keywords": ["wamtik-v98b-ff"],
+        "name": "!WAMTIK-V98b-FF",
+        "creator": "바람별",
+        "mod_title": "바람별 한글화 모드 정식버전 (성씨-이름 FF)",
+        "version": "V98b",
+        "links": [
+            ("네이버 블로그 (무료)", "한글화 모드 정식버전 V98b | 바람별", "https://blog.naver.com/wwwindystar/220460594769"),
+        ],
+    },
+    {
+        "keywords": ["wamtik-v98b", "한글화 모드 정식버전"],
+        "name": "!WAMTIK-V98b",
+        "creator": "바람별",
+        "mod_title": "바람별 한글화 모드 정식버전",
+        "version": "V98b",
+        "links": [
+            ("네이버 블로그 (무료)", "한글화 모드 정식버전 V98b | 바람별", "https://blog.naver.com/wwwindystar/220460594769"),
+        ],
     },
     {
         "keywords": ["!wamtik-v98a-ff", "_wamtik-v98a-ff", "wamtik-v98a-ff", "!wamtik-v97.9-ff", "_wamtik-v97.9-ff", "wamtik-v97.9-ff", "!wamtik-v97.8-ff", "_wamtik-v97.8-ff", "wamtik-v97.8-ff"],
@@ -3636,6 +3701,28 @@ KNOWN_CATALOG = [
             ("Postype", "바람별의 포스타입 (Postype)", "https://www.postype.com/@wwwindystar"),
             ("Patreon (선배포)", "바람별 ZIMS 통합 한글화 (Patreon)", "https://www.patreon.com/cw/wwindystarZIMS")
         ]
+    },
+    {
+        "keywords": ["wamtik-v99g2-ff"],
+        "name": "!WAMTIK-V99G2-FF",
+        "creator": "바람별",
+        "mod_title": "바람별 한글화 모드 선배포 버전 (성씨-이름 FF)",
+        "version": "V99G2",
+        "is_early_access": True,
+        "links": [
+            ("Patreon (선배포)", "통합한글화모음 V99G2 | 바람별 ZIMS", "https://www.patreon.com/wwindystarZIMS/posts/tonghabhangeulhw-6934708"),
+        ],
+    },
+    {
+        "keywords": ["wamtik-v99g2", "한글화 모드 선배포 버전"],
+        "name": "!WAMTIK-V99G2",
+        "creator": "바람별",
+        "mod_title": "바람별 한글화 모드 선배포 버전",
+        "version": "V99G2",
+        "is_early_access": True,
+        "links": [
+            ("Patreon (선배포)", "통합한글화모음 V99G2 | 바람별 ZIMS", "https://www.patreon.com/wwindystarZIMS/posts/tonghabhangeulhw-6934708"),
+        ],
     },
     {
         "keywords": ["!wamtik-v99g1-ff", "_wamtik-v99g1-ff", "wamtik-v99g1-ff", "!wamtik-v99g0a-ff", "_wamtik-v99g0a-ff", "wamtik-v99g0a-ff", "!wamtik-v98g10-ff", "_wamtik-v98g10-ff", "wamtik-v98g10-ff", "!wamtik-v98g8-ff", "_wamtik-v98g8-ff", "wamtik-v98g8-ff"],
@@ -11446,7 +11533,10 @@ def _inspect_naver_blog_page(
                             if (title_ver and not re.match(r"^20\d{2}\.\d{2}\.\d{2}$", title_ver.lstrip("vV")))
                             else ""
                         )
-                        best_ver = best_ver or title_ver_non_date or "21.1"
+                        best_ver = best_ver or title_ver_non_date
+                        if not best_ver:
+                            sorter_catalog = check_known_catalog("파이 메뉴 정렬 모드") or {}
+                            best_ver = sorter_catalog.get("version", "")
 
             validate_https_url(best_dl, allow_fragment=True, purpose="네이버 블로그 첨부파일 다운로드 URL")
             if (
