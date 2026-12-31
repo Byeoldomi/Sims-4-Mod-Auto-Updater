@@ -523,8 +523,8 @@ class ModUpdater:
 
     def check_barambyul_update(self, current_ver: str, target_name: str = "") -> Dict[str, Any]:
         """바람별 한글화 모드 최신 배포 정보를 실시간 조회합니다.
-        - 바람별 공식 한글화 모드(!WAMTIK-V98a.package / 성씨-이름 !WAMTIK-V98a-FF.package): 네이버 블로그 배포 포스트에서 직접 자동 다운로드 지원
-        - 광역후원자 선배포 버전(!WAMTIK-V99G1.package / !WAMTIK-V99G1-FF.package 등): Patreon/Postype 선배포 채널 수동 다운로드 안내
+        - 바람별 공식 한글화 모드(!WAMTIK-V98b.package / 성씨-이름 !WAMTIK-V98b-FF.package): 네이버 블로그 배포 포스트에서 직접 자동 다운로드 지원
+        - 광역후원자 선배포 버전(!WAMTIK-V99G2.package / !WAMTIK-V99G2-FF.package 등): Patreon/Postype 선배포 게시글 수동 다운로드 안내
         """
         import re
         from src.finder import _cached_safe_https_get, check_known_catalog, inspect_remote_mod_page
@@ -534,6 +534,9 @@ class ModUpdater:
         naver_url = "https://blog.naver.com/wwwindystar"
 
         cat_match = check_known_catalog(target_name) if target_name else None
+        if cat_match and cat_match.get("matched_catalog") in ("!WAMTIK-V98a", "!WAMTIK-V98a-FF"):
+            ff_suffix = "-FF" if cat_match["matched_catalog"].endswith("-FF") else ""
+            cat_match = check_known_catalog(f"!WAMTIK-V98b{ff_suffix}.package") or cat_match
         if cat_match and cat_match.get("creator") == "바람별" and not cat_match.get("is_early_access"):
             direct_post_url = cat_match.get("primary_url", "")
             if direct_post_url and is_valid_https_url(direct_post_url) and (
@@ -581,6 +584,21 @@ class ModUpdater:
                         "verification_note": "공식 카탈로그 검증됨 (바람별 공식 한글화 모드)",
                         "release_notes": cat_match.get("release_notes") or f"바람별 공식 한글화 모드 ({detected_fn})",
                     }
+                registered_version = cat_match.get("version") or ""
+                return {
+                    "latest_version": registered_version,
+                    "has_update": not current_ver or current_ver.strip().lower() != registered_version.lower(),
+                    "direct_file_detected": False,
+                    "requires_browser": True,
+                    "is_paid": False,
+                    "is_early_access": False,
+                    "download_url": direct_post_url,
+                    "page_url": direct_post_url,
+                    "patreon_url": direct_post_url if "patreon.com" in direct_post_url.lower() else patreon_url,
+                    "postype_url": direct_post_url if "postype.com" in direct_post_url.lower() else postype_url,
+                    "naver_blog_url": direct_post_url if "blog.naver.com" in direct_post_url.lower() else naver_url,
+                    "release_notes": cat_match.get("release_notes") or "",
+                }
 
         t_low = (target_name or "").lower()
         is_ff = "-ff" in t_low
@@ -588,98 +606,48 @@ class ModUpdater:
         ff_desc = " · 풀네임 성씨-이름(FF) 표시" if is_ff else ""
         lead_prefix = "_" if t_low.startswith("_") else "!"
 
-        # 순한맛(순결버전 V99P1 / V98-alpha 등) 후원자 전용 버전
-        if (
-            (cat_match and "9789832" in str(cat_match.get("candidate_links") or ""))
-            or re.search(r"v\d+(?:p\d+|-alpha)", t_low)
-        ) and not re.search(r"v\d+r-alpha", t_low):
-            latest_version = (cat_match.get("version") if cat_match else "") or "V99P1"
-            post_link = "https://www.postype.com/@wwwindystar/post/9789832"
-            try:
-                r = _cached_safe_https_get(postype_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=(8, 10))
-                if r.status_code == 200:
-                    m = re.search(r"통합한글화모음\s*(V\d+(?:P\d+|-alpha))", r.text, flags=re.IGNORECASE)
-                    if m:
-                        latest_version = m.group(1)
-                    link_m = re.search(r'href="(/@wwwindystar/post/\d+)"[^>]*>[^<]*' + re.escape(latest_version), r.text)
-                    if link_m:
-                        post_link = f"https://www.postype.com{link_m.group(1)}"
-            except NetworkSecurityError:
-                raise
-            except Exception:
-                pass
+        catalog_version = (cat_match or {}).get("version") or ""
+        version_hint = f"{t_low} {catalog_version.lower()}"
+        if re.search(r"v\d+(?:p\d+|-alpha)", version_hint):
+            registered_version = "V99P2"
+            channel_letter = "P"
+            channel_description = "바람별 한글화 모드 순결버전"
+            if not t_low.startswith(("!", "_")):
+                lead_prefix = "_"
+        elif re.search(r"v\d+(?:b\d+|r-alpha)", version_hint):
+            registered_version = "V99B2"
+            channel_letter = "B"
+            channel_description = "베타버전 빨간맛"
+        else:
+            registered_version = "V99G2"
+            channel_letter = "G"
+            channel_description = "선배포모드 번역이 추가되는 광역후원자 버전"
 
-            has_update = (latest_version.upper() != current_ver.strip().upper()) if current_ver else True
-            return {
-                "latest_version": latest_version,
-                "has_update": has_update,
-                "is_paid": True,
-                "is_early_access": True,
-                "download_url": post_link,
-                "page_url": post_link,
-                "patreon_url": patreon_url,
-                "postype_url": post_link,
-                "post_link": post_link,
-                "naver_blog_url": naver_url,
-                "asset_name": f"{lead_prefix}WAMTIK-{latest_version}{ff_suffix}.package",
-                "release_notes": f"바람별 한글화 모드 순한맛(순결버전){ff_desc} (최신 빌드: {latest_version} · 수동 다운로드 안내)",
-                "requires_browser": True,
-            }
+        early_access = check_known_catalog(f"!WAMTIK-{registered_version}{ff_suffix}.package") or {}
+        latest_version = early_access.get("version") or registered_version
+        registered_page_url = early_access.get("primary_url") or (postype_url if channel_letter == "P" else patreon_url)
+        download_page_url = registered_page_url
+        post_link = registered_page_url if channel_letter == "P" else ""
 
-        # 베타버전 빨간맛(V99B1 / V98R-alpha 등) 또는 카탈로그에 개별 Patreon 포스트가 지정된 후원자 전용 버전
-        if (cat_match and "69805432" in (cat_match.get("primary_url") or "")) or re.search(r"v\d+(?:b\d+|r-alpha)", t_low):
-            latest_version = (cat_match.get("version") if cat_match else "") or "V99B1"
-            patreon_post_url = (
-                cat_match.get("primary_url")
-                if (cat_match and "/posts/" in (cat_match.get("primary_url") or "").lower())
-                else "https://www.patreon.com/wwindystarZIMS/posts/tonghabhangeulhw-69805432"
-            )
-            post_link = f"{postype_url}/post/11103833"
-            try:
-                r = _cached_safe_https_get(postype_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=(8, 10))
-                if r.status_code == 200:
-                    m = re.search(r"통합한글화모음\s*(V\d+(?:B\d+|R-alpha))", r.text, flags=re.IGNORECASE)
-                    if m:
-                        latest_version = m.group(1)
-                    link_m = re.search(r'href="(/@wwwindystar/post/\d+)"[^>]*>[^<]*' + re.escape(latest_version), r.text)
-                    if link_m:
-                        post_link = f"https://www.postype.com{link_m.group(1)}"
-            except NetworkSecurityError:
-                raise
-            except Exception:
-                pass
-
-            has_update = (latest_version.upper() != current_ver.strip().upper()) if current_ver else True
-            return {
-                "latest_version": latest_version,
-                "has_update": has_update,
-                "is_paid": True,
-                "is_early_access": True,
-                "download_url": patreon_post_url,
-                "page_url": patreon_post_url,
-                "patreon_url": patreon_post_url,
-                "postype_url": postype_url,
-                "post_link": post_link,
-                "naver_blog_url": naver_url,
-                "asset_name": f"{lead_prefix}WAMTIK-{latest_version}{ff_suffix}.package",
-                "release_notes": f"베타버전 빨간맛{ff_desc} (최신 빌드: {latest_version} · 수동 다운로드 안내)",
-                "requires_browser": True,
-            }
-
-        latest_version = "V99G1"
-        post_link = f"{postype_url}/post/7214790"
-
-        # 포스타입에서 실시간 최신 광역/선배포 버전 검색
+        # 포스타입에서 같은 배포 채널의 게시글을 검색합니다.
         try:
             r = _cached_safe_https_get(postype_url, headers={"User-Agent": "Mozilla/5.0"}, timeout=(8, 10))
             if r.status_code == 200:
-                m = re.search(r"통합한글화모음\s*(V\d+G\d+[a-z]?)", r.text, flags=re.IGNORECASE)
+                m = re.search(rf"통합한글화모음\s*(V\d+{channel_letter}\d+[a-z]?)\b", r.text, flags=re.IGNORECASE)
                 if m:
-                    latest_version = m.group(1)
-                # 해당 포스트 링크 추출
-                link_m = re.search(r'href="(/@wwwindystar/post/\d+)"[^>]*>[^<]*' + re.escape(latest_version), r.text)
-                if link_m:
-                    post_link = f"https://www.postype.com{link_m.group(1)}"
+                    post_version = m.group(1)
+                    link_m = re.search(
+                        r'href="(/@wwwindystar/post/\d+)"[^>]*>[^<]*' + re.escape(post_version) + r"\b",
+                        r.text,
+                        flags=re.IGNORECASE,
+                    )
+                    if link_m and version.parse(post_version.upper().replace(channel_letter, ".", 1)) >= version.parse(
+                        latest_version.upper().replace(channel_letter, ".", 1)
+                    ):
+                        post_link = f"https://www.postype.com{link_m.group(1)}"
+                        if post_version.upper() != latest_version.upper():
+                            latest_version = post_version
+                            download_page_url = post_link
         except NetworkSecurityError:
             raise
         except Exception:
@@ -692,13 +660,14 @@ class ModUpdater:
             "has_update": has_update,
             "is_paid": True,
             "is_early_access": True,
-            "download_url": patreon_url,
-            "patreon_url": patreon_url,
-            "postype_url": postype_url,
+            "download_url": download_page_url,
+            "page_url": download_page_url,
+            "patreon_url": registered_page_url if channel_letter != "P" and download_page_url == registered_page_url else patreon_url,
+            "postype_url": download_page_url if channel_letter == "P" else postype_url,
             "post_link": post_link,
             "naver_blog_url": naver_url,
             "asset_name": f"{lead_prefix}WAMTIK-{latest_version}{ff_suffix}.package",
-            "release_notes": f"선배포모드 번역이 추가되는 광역후원자 버전{ff_desc} (최신 빌드: {latest_version} · 수동 다운로드 안내)",
+            "release_notes": f"{channel_description}{ff_desc} (최신 빌드: {latest_version} · 수동 다운로드 안내)",
             "requires_browser": True
         }
 
@@ -1110,14 +1079,14 @@ class ModUpdater:
                 folder_low = (folder_name or "").strip().lower()
                 t_name_low = (target_name or "").strip().lower()
                 if "byok" in t_name_low or "s4m_ai_dialogue_moodlets" in t_name_low:
-                    return rem_ver or "v2.8.1"
+                    return rem_ver or "v2.9.4"
                 if (
                     "ai chat" in folder_low
                     or "aichat" in folder_low
                     or "sims4_ai_chat" in t_name_low
                     or "sims 4 ai chat" in t_name_low
                 ) and "byok" not in t_name_low and "s4m_ai_dialogue_moodlets" not in t_name_low:
-                    return rem_ver or "v2.9.0"
+                    return rem_ver or "v2.9.4"
                 if (
                     "dramagenerator" in t_name_low
                     or "drama_generator" in t_name_low
